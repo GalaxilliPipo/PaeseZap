@@ -4,6 +4,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import streamlit as st
 
 
 class AuthManager:
@@ -16,6 +17,12 @@ class AuthManager:
         self.SessionsPath = Path(SessionsFile)
 
     def LoadAccounts(self) -> dict:
+        if "Accounts" in st.secrets:
+            AccountsFromSecrets = {}
+            for KeyName, RecordValue in st.secrets["Accounts"].items():
+                AccountsFromSecrets[KeyName] = dict(RecordValue)
+            return AccountsFromSecrets
+
         if not self.AccountsPath.exists():
             return {}
         with self.AccountsPath.open("r", encoding="utf-8") as FileHandle:
