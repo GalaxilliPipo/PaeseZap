@@ -8,8 +8,10 @@ CurrentUser = st.session_state.get("LoggedUser")
 if not CurrentUser:
     st.stop()
 
-if "AuthService" not in st.session_state:
-    st.session_state["AuthService"] = AuthManager("Auth/Accounts.json", "Auth/Sessions.json")
+AuthService = st.session_state.get("AuthService")
+if not isinstance(AuthService, AuthManager) or not hasattr(AuthService, "GetUserGroups"):
+    AuthService = AuthManager("Auth/Accounts.json", "Auth/Sessions.json")
+    st.session_state["AuthService"] = AuthService
 
 if "MessageDb" not in st.session_state:
     SecretKey = st.secrets.get("PAESEZAP_KEY")
@@ -18,7 +20,6 @@ if "MessageDb" not in st.session_state:
         SecretKey=SecretKey,
     )
 
-AuthService: AuthManager = st.session_state["AuthService"]
 MessageDb: MessageDatabase = st.session_state["MessageDb"]
 
 OtherUsers = AuthService.GetOtherUsers(CurrentUser["Username"])
