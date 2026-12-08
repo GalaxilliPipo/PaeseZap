@@ -30,7 +30,7 @@ CMMDCPE = st.expander("Como mudar a cor do perfil?")
 
 CMMDCPE.write("Atualmente não tem como mudar a cor, a cor é selecionada pelo username, porém, se você quiser trocar a cor... VAI FICAR QUERENDO!")
 
-if PressionouN = True:
+if PressionouN == True:
     NVNVNV = st.expander("NEVE Neve NeVe!")
 
     if NVNVNV.button("NEVE"):
