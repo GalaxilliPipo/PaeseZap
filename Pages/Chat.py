@@ -54,9 +54,25 @@ def GetAvatarColor(SeedText: str) -> str:
     return Palette[HashValue % len(Palette)]
 
 
+st.markdown(
+    """
+    <style>
+        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stMarkdownContainer"],
+        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stMarkdownContainer"] p {
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stHorizontalBlock"] {
+            gap: 0.45rem !important;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.subheader("Contatos")
 
-ListCol, SpacerCol = st.columns([1, 1.4])
+ListCol, SpacerCol = st.columns([1.05, 1.35])
 
 with ListCol:
     for Partner in OtherUsers:
@@ -69,64 +85,62 @@ with ListCol:
         IsActive = st.session_state["SelectedChatUser"] == PartnerUsername
 
         with st.container(border=True):
-            InfoCol, ActionCol = st.columns([3, 1.4], vertical_alignment="center")
+            InfoCol, ActionCol = st.columns(
+                [1.45, 1],
+                gap="small",
+                vertical_alignment="center",
+            )
 
             with InfoCol:
                 st.markdown(
                     f"""
                     <div style="
-                        display:flex;
-                        align-items:center;
-                        justify-content:flex-start;
-                        gap:12px;
-                        margin:0;
-                        padding:0;
-                        min-height:46px;
+                        display: flex;
+                        align-items: center;
+                        gap: 10px;
+                        min-height: 40px;
                     ">
                         <div style="
-                            width:42px;
-                            height:42px;
-                            border-radius:50%;
-                            background-color:{AvatarColor};
-                            color:#FFFFFF;
-                            font-weight:700;
-                            font-size:18px;
-                            line-height:1;
-                            display:flex;
-                            align-items:center;
-                            justify-content:center;
-                            flex-shrink:0;
-                            margin:0;
+                            width: 40px;
+                            height: 40px;
+                            border-radius: 50%;
+                            background-color: {AvatarColor};
+                            color: #FFFFFF;
+                            font-weight: 700;
+                            font-size: 17px;
+                            line-height: 40px;
+                            text-align: center;
+                            flex-shrink: 0;
                         ">
                             {InitialLetter}
                         </div>
                         <div style="
-                            display:flex;
-                            flex-direction:column;
-                            justify-content:center;
-                            gap:2px;
-                            overflow:hidden;
-                            margin:0;
+                            display: flex;
+                            flex-direction: column;
+                            justify-content: center;
+                            gap: 2px;
+                            min-width: 0;
                         ">
-                            <div style="
-                                font-weight:600;
-                                font-size:15px;
-                                line-height:1.2;
-                                white-space:nowrap;
-                                overflow:hidden;
-                                text-overflow:ellipsis;
-                                margin:0;
+                            <span style="
+                                font-weight: 600;
+                                font-size: 15px;
+                                line-height: 1.2;
+                                white-space: nowrap;
+                                overflow: hidden;
+                                text-overflow: ellipsis;
                             ">
                                 {SafeNickname}
-                            </div>
-                            <div style="
-                                font-size:12px;
-                                line-height:1.2;
-                                opacity:0.7;
-                                margin:0;
+                            </span>
+                            <span style="
+                                font-size: 12px;
+                                line-height: 1.2;
+                                opacity: 0.7;
+                                white-space: nowrap;
+                                overflow: hidden;
+                                text-overflow: ellipsis;
                             ">
                                 @{SafeUsername}
-                            </div>
+                            </span>
                         </div>
                     </div>
                     """,
