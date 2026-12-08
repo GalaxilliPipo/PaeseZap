@@ -69,4 +69,8 @@ class MessageDatabase:
                     "CreatedAt": CreatedAt,
                 }
             )
+    def ClearMessages(self) -> None:
+        with self._GetConnection() as Conn:
+            Conn.execute("DELETE FROM Messages")
+            Conn.commit()
         return Messages
