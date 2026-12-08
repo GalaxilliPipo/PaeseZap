@@ -23,7 +23,7 @@ MessageDb: MessageDatabase = st.session_state["MessageDb"]
 
 OtherUsers = AuthService.GetOtherUsers(CurrentUser["Username"])
 
-st.title("Chat privado")
+st.title("Chat")
 
 if not OtherUsers:
     st.warning("Não há outros usuários cadastrados para iniciar uma conversa privada.")
