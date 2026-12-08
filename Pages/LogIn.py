@@ -16,12 +16,15 @@ with st.form("LoginForm"):
     Submitted = st.form_submit_button("Entrar")
 
 if Submitted:
-    Ok, UserInfo = AuthService.AuthenticateUser(InputUser, InputPassword)
-    if Ok and UserInfo:
-        st.session_state["LoggedUser"] = UserInfo
-        if KeepLogged:
-            NewToken = AuthService.CreateSessionToken(UserInfo["Username"], DaysValid=30)
-            st.session_state["PendingCookieToken"] = NewToken
-        st.rerun()
+    if InputPassword and not InputPassword.isascii():
+        st.error("A senha não pode conter caracteres não ASCII (como acentos ou emojis).")
     else:
-        st.error("Usuário ou senha inválidos.")
+        Ok, UserInfo = AuthService.AuthenticateUser(InputUser, InputPassword)
+        if Ok and UserInfo:
+            st.session_state["LoggedUser"] = UserInfo
+            if KeepLogged:
+                NewToken = AuthService.CreateSessionToken(UserInfo["Username"], DaysValid=30)
+                st.session_state["PendingCookieToken"] = NewToken
+            st.rerun()
+        else:
+            st.error("Usuário ou senha inválidos.")[cite: 9]
