@@ -1,3 +1,4 @@
 streamlit
 cryptography
 streamlit-cookies-controller
+keyboard
