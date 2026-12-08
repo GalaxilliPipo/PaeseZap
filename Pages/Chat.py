@@ -57,13 +57,23 @@ def GetAvatarColor(SeedText: str) -> str:
 st.markdown(
     """
     <style>
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            padding-top: 0.45rem !important;
+            padding-bottom: 0.45rem !important;
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stElementContainer"],
         div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stMarkdownContainer"],
         div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stMarkdownContainer"] p {
             margin: 0 !important;
             padding: 0 !important;
         }
         div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stHorizontalBlock"] {
-            gap: 0.45rem !important;
+            gap: 0.35rem !important;
+            align-items: center !important;
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] {
+            display: flex !important;
+            justify-content: flex-start !important;
         }
     </style>
     """,
@@ -72,7 +82,7 @@ st.markdown(
 
 st.subheader("Contatos")
 
-ListCol, SpacerCol = st.columns([1.05, 1.35])
+ListCol, SpacerCol = st.columns([0.85, 1.55])
 
 with ListCol:
     for Partner in OtherUsers:
@@ -86,7 +96,7 @@ with ListCol:
 
         with st.container(border=True):
             InfoCol, ActionCol = st.columns(
-                [1.45, 1],
+                [2.2, 1],
                 gap="small",
                 vertical_alignment="center",
             )
@@ -98,17 +108,17 @@ with ListCol:
                         display: flex;
                         align-items: center;
                         gap: 10px;
-                        min-height: 40px;
+                        transform: translateY(-4px);
                     ">
                         <div style="
-                            width: 40px;
-                            height: 40px;
+                            width: 38px;
+                            height: 38px;
                             border-radius: 50%;
                             background-color: {AvatarColor};
                             color: #FFFFFF;
                             font-weight: 700;
-                            font-size: 17px;
-                            line-height: 40px;
+                            font-size: 16px;
+                            line-height: 38px;
                             text-align: center;
                             flex-shrink: 0;
                         ">
@@ -118,13 +128,13 @@ with ListCol:
                             display: flex;
                             flex-direction: column;
                             justify-content: center;
-                            gap: 2px;
+                            gap: 1px;
                             min-width: 0;
                         ">
                             <span style="
                                 font-weight: 600;
                                 font-size: 15px;
-                                line-height: 1.2;
+                                line-height: 1.15;
                                 white-space: nowrap;
                                 overflow: hidden;
                                 text-overflow: ellipsis;
@@ -133,7 +143,7 @@ with ListCol:
                             </span>
                             <span style="
                                 font-size: 12px;
-                                line-height: 1.2;
+                                line-height: 1.15;
                                 opacity: 0.7;
                                 white-space: nowrap;
                                 overflow: hidden;
@@ -154,7 +164,6 @@ with ListCol:
                     ButtonLabel,
                     key=f"SelectChatBtn_{PartnerUsername}",
                     type=ButtonType,
-                    use_container_width=True,
                 ):
                     st.session_state["SelectedChatUser"] = PartnerUsername
                     st.rerun()
