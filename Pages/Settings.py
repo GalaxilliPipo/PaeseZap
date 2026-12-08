@@ -1,5 +1,6 @@
 import streamlit as st
 from Auth.AuthManager import AuthManager
+from Storage.MessageDatabase import MessageDatabase
 
 st.title("Configurações")
 
@@ -15,3 +16,16 @@ if st.button("Sair da conta / Trocar usuário", type="primary"):
     st.session_state["PendingCookieRemove"] = True
     st.session_state["LoggedUser"] = None
     st.rerun()
+
+if CurrentUser["Username"] == "Benjamim":
+    st.divider()
+    st.subheader("Administração")
+    if st.button("Apagar todas as mensagens do chat"):
+        if "MessageDb" not in st.session_state:
+            SecretKey = st.secrets.get("PAESEZAP_KEY")
+            st.session_state["MessageDb"] = MessageDatabase(
+                DbPath="Storage/PaeseZap.db",
+                SecretKey=SecretKey,
+            )
+        st.session_state["MessageDb"].ClearMessages()
+        st.success("Histórico do chat apagado.")
