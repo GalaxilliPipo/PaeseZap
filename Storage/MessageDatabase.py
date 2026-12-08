@@ -1,12 +1,19 @@
 import os
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 from cryptography.fernet import Fernet
+
+
+def BuildPairRoomKey(UserA: str, UserB: str) -> str:
+    OrderedPair = sorted([UserA.strip(), UserB.strip()])
+    return f"{OrderedPair[0]}::{OrderedPair[1]}"
 
 
 class MessageDatabase:
     def __init__(self, DbPath: str = "PaeseZap.db", SecretKey: str | None = None):
         self.DbPath = DbPath
+        Path(self.DbPath).parent.mkdir(parents=True, exist_ok=True)
         KeyToUse = SecretKey or os.environ.get("PAESEZAP_KEY")
         if not KeyToUse:
             raise ValueError("Chave de criptografia nao definida.")
@@ -24,37 +31,50 @@ class MessageDatabase:
                 """
                 CREATE TABLE IF NOT EXISTS Messages (
                     Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    RoomKey TEXT NOT NULL,
                     SenderName TEXT NOT NULL,
                     EncryptedBody BLOB NOT NULL,
                     CreatedAt TEXT NOT NULL
                 )
                 """
             )
+            Columns = [
+                Row[1]
+                for Row in Conn.execute("PRAGMA table_info(Messages);").fetchall()
+            ]
+            if "RoomKey" not in Columns:
+                Conn.execute(
+                    "ALTER TABLE Messages ADD COLUMN RoomKey TEXT NOT NULL DEFAULT 'legacy::chat';"
+                )
+            Conn.execute(
+                "CREATE INDEX IF NOT EXISTS IdxMessagesRoomKey ON Messages (RoomKey, Id);"
+            )
             Conn.commit()
 
-    def AddMessage(self, SenderName: str, PlainText: str) -> None:
+    def AddMessage(self, RoomKey: str, SenderName: str, PlainText: str) -> None:
         EncryptedData = self.Cipher.encrypt(PlainText.encode("utf-8"))
         Timestamp = datetime.now(timezone.utc).isoformat()
         with self._GetConnection() as Conn:
             Conn.execute(
                 """
-                INSERT INTO Messages (SenderName, EncryptedBody, CreatedAt)
-                VALUES (?, ?, ?)
+                INSERT INTO Messages (RoomKey, SenderName, EncryptedBody, CreatedAt)
+                VALUES (?, ?, ?, ?)
                 """,
-                (SenderName, EncryptedData, Timestamp),
+                (RoomKey, SenderName, EncryptedData, Timestamp),
             )
             Conn.commit()
 
-    def GetRecentMessages(self, Limit: int = 100) -> list[dict]:
+    def GetRecentMessages(self, RoomKey: str, Limit: int = 100) -> list[dict]:
         with self._GetConnection() as Conn:
             Cursor = Conn.execute(
                 """
                 SELECT Id, SenderName, EncryptedBody, CreatedAt
                 FROM Messages
+                WHERE RoomKey = ?
                 ORDER BY Id DESC
                 LIMIT ?
                 """,
-                (Limit,),
+                (RoomKey, Limit),
             )
             Rows = Cursor.fetchall()
 
@@ -70,6 +90,11 @@ class MessageDatabase:
                 }
             )
         return Messages
+
+    def ClearRoomMessages(self, RoomKey: str) -> None:
+        with self._GetConnection() as Conn:
+            Conn.execute("DELETE FROM Messages WHERE RoomKey = ?", (RoomKey,))
+            Conn.commit()
 
     def ClearMessages(self) -> None:
         with self._GetConnection() as Conn:
