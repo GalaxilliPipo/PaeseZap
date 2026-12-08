@@ -36,7 +36,7 @@ if key == 'n':
 
 st.subheader("Patrocinado pelo Trilingo")
 st.image(image="Assets/Trilingo.png", width=100)
-st.link_button("Duolingo", "https://www.duolingo.com")
+st.link_button("Trilingo", "https://www.duolingo.com")
 
 PagesList = [
     st.Page("Pages/Chat.py", title="Chat"),
