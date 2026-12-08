@@ -56,63 +56,61 @@ def GetAvatarColor(SeedText: str) -> str:
 
 st.subheader("Contatos")
 
-CardsPerRow = 3
-for StartIdx in range(0, len(OtherUsers), CardsPerRow):
-    RowUsers = OtherUsers[StartIdx : StartIdx + CardsPerRow]
-    Columns = st.columns(CardsPerRow)
+for Partner in OtherUsers:
+    PartnerUsername = Partner["Username"]
+    PartnerNickname = Partner["Nickname"]
+    InitialLetter = html.escape((PartnerNickname.strip()[:1] or "?").upper())
+    SafeNickname = html.escape(PartnerNickname)
+    SafeUsername = html.escape(PartnerUsername)
+    AvatarColor = GetAvatarColor(PartnerUsername)
+    IsActive = st.session_state["SelectedChatUser"] == PartnerUsername
 
-    for Col, Partner in zip(Columns, RowUsers):
-        PartnerUsername = Partner["Username"]
-        PartnerNickname = Partner["Nickname"]
-        InitialLetter = html.escape((PartnerNickname.strip()[:1] or "?").upper())
-        SafeNickname = html.escape(PartnerNickname)
-        SafeUsername = html.escape(PartnerUsername)
-        AvatarColor = GetAvatarColor(PartnerUsername)
-        IsActive = st.session_state["SelectedChatUser"] == PartnerUsername
+    with st.container(border=True):
+        InfoCol, ActionCol = st.columns([4, 1], vertical_alignment="center")
 
-        with Col:
-            with st.container(border=True):
-                st.markdown(
-                    f"""
-                    <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-                        <div style="
-                            width:46px;
-                            height:46px;
-                            border-radius:50%;
-                            background-color:{AvatarColor};
-                            color:#FFFFFF;
-                            font-weight:700;
-                            font-size:20px;
-                            display:flex;
-                            align-items:center;
-                            justify-content:center;
-                            flex-shrink:0;
-                        ">
-                            {InitialLetter}
+        with InfoCol:
+            st.markdown(
+                f"""
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="
+                        width:46px;
+                        height:46px;
+                        border-radius:50%;
+                        background-color:{AvatarColor};
+                        color:#FFFFFF;
+                        font-weight:700;
+                        font-size:20px;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        flex-shrink:0;
+                    ">
+                        {InitialLetter}
+                    </div>
+                    <div style="overflow:hidden;">
+                        <div style="font-weight:600; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                            {SafeNickname}
                         </div>
-                        <div style="overflow:hidden;">
-                            <div style="font-weight:600; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                                {SafeNickname}
-                            </div>
-                            <div style="font-size:13px; opacity:0.7;">
-                                @{SafeUsername}
-                            </div>
+                        <div style="font-size:13px; opacity:0.7;">
+                            @{SafeUsername}
                         </div>
                     </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-                ButtonLabel = "Conversa aberta" if IsActive else "Abrir conversa"
-                ButtonType = "primary" if IsActive else "secondary"
-                if st.button(
-                    ButtonLabel,
-                    key=f"SelectChatBtn_{PartnerUsername}",
-                    type=ButtonType,
-                    use_container_width=True,
-                ):
-                    st.session_state["SelectedChatUser"] = PartnerUsername
-                    st.rerun()
+        with ActionCol:
+            ButtonLabel = "Conversa aberta" if IsActive else "Abrir conversa"
+            ButtonType = "primary" if IsActive else "secondary"
+            if st.button(
+                ButtonLabel,
+                key=f"SelectChatBtn_{PartnerUsername}",
+                type=ButtonType,
+                use_container_width=True,
+            ):
+                st.session_state["SelectedChatUser"] = PartnerUsername
+                st.rerun()
 
 st.divider()
 
