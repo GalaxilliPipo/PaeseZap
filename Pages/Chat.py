@@ -5,6 +5,7 @@ import re
 import urllib.parse
 import urllib.request
 import streamlit as st
+import streamlit.components.v1 as components
 from Auth.AuthManager import AuthManager
 from Storage.MessageDatabase import BuildPairRoomKey, MessageDatabase
 
