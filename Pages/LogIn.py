@@ -27,4 +27,4 @@ if Submitted:
                 st.session_state["PendingCookieToken"] = NewToken
             st.rerun()
         else:
-            st.error("Usuário ou senha inválidos.")[cite: 9]
+            st.error("Usuário ou senha inválidos.")
