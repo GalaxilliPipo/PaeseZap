@@ -22,21 +22,13 @@ AuthService: AuthManager = st.session_state["AuthService"]
 MessageDb: MessageDatabase = st.session_state["MessageDb"]
 
 OtherUsers = AuthService.GetOtherUsers(CurrentUser["Username"])
+UserGroups = AuthService.GetUserGroups(CurrentUser["Username"])
 
 st.title("Chat")
 
-if not OtherUsers:
-    st.warning("Não há outros usuários cadastrados para iniciar uma conversa privada.")
+if not OtherUsers and not UserGroups:
+    st.warning("Não há contatos ou grupos disponíveis para este usuário.")
     st.stop()
-
-UserLookup = {User["Username"]: User for User in OtherUsers}
-UsernamesList = list(UserLookup.keys())
-
-if (
-    "SelectedChatUser" not in st.session_state
-    or st.session_state["SelectedChatUser"] not in UserLookup
-):
-    st.session_state["SelectedChatUser"] = UsernamesList[0]
 
 
 def GetAvatarColor(SeedText: str) -> str:
@@ -53,6 +45,60 @@ def GetAvatarColor(SeedText: str) -> str:
     HashValue = int(hashlib.sha256(SeedText.encode("utf-8")).hexdigest(), 16)
     return Palette[HashValue % len(Palette)]
 
+
+def RenderCompactCard(
+    SeedKey: str,
+    TitleText: str,
+    SubtitleText: str,
+    ButtonKey: str,
+    IsSelected: bool,
+) -> bool:
+    InitialLetter = html.escape((TitleText.strip()[:1] or "?").upper())
+    SafeTitle = html.escape(TitleText)
+    SafeSubtitle = html.escape(SubtitleText)
+    AvatarColor = GetAvatarColor(SeedKey)
+
+    st.markdown(
+        f"""
+        <div class="paesezap-contact-row">
+            <div class="paesezap-avatar" style="background-color: {AvatarColor};">
+                {InitialLetter}
+            </div>
+            <div class="paesezap-user-meta">
+                <span class="paesezap-nickname">{SafeTitle}</span>
+                <span class="paesezap-username">{SafeSubtitle}</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    ButtonLabel = "Aberta" if IsSelected else "Abrir"
+    ButtonType = "primary" if IsSelected else "secondary"
+    return st.button(
+        ButtonLabel,
+        key=ButtonKey,
+        type=ButtonType,
+    )
+
+
+if "ActiveChatTarget" not in st.session_state:
+    if OtherUsers:
+        FirstUser = OtherUsers[0]
+        st.session_state["ActiveChatTarget"] = {
+            "Type": "dm",
+            "Id": FirstUser["Username"],
+            "Title": FirstUser["Nickname"],
+            "RoomKey": BuildPairRoomKey(CurrentUser["Username"], FirstUser["Username"]),
+        }
+    else:
+        FirstGroup = UserGroups[0]
+        st.session_state["ActiveChatTarget"] = {
+            "Type": "group",
+            "Id": FirstGroup["GroupId"],
+            "Title": FirstGroup["Name"],
+            "RoomKey": FirstGroup["RoomKey"],
+        }
 
 st.markdown(
     """
@@ -104,55 +150,66 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.subheader("Contatos")
+ActiveTarget = st.session_state["ActiveChatTarget"]
 
-for Partner in OtherUsers:
-    PartnerUsername = Partner["Username"]
-    PartnerNickname = Partner["Nickname"]
-    InitialLetter = html.escape((PartnerNickname.strip()[:1] or "?").upper())
-    SafeNickname = html.escape(PartnerNickname)
-    SafeUsername = html.escape(PartnerUsername)
-    AvatarColor = GetAvatarColor(PartnerUsername)
-    IsActive = st.session_state["SelectedChatUser"] == PartnerUsername
+if OtherUsers:
+    st.subheader("Contatos")
+    for Partner in OtherUsers:
+        PartnerUsername = Partner["Username"]
+        PartnerNickname = Partner["Nickname"]
+        IsSelected = (
+            ActiveTarget["Type"] == "dm" and ActiveTarget["Id"] == PartnerUsername
+        )
+        if RenderCompactCard(
+            SeedKey=PartnerUsername,
+            TitleText=PartnerNickname,
+            SubtitleText=f"@{PartnerUsername}",
+            ButtonKey=f"SelectDmBtn_{PartnerUsername}",
+            IsSelected=IsSelected,
+        ):
+            st.session_state["ActiveChatTarget"] = {
+                "Type": "dm",
+                "Id": PartnerUsername,
+                "Title": PartnerNickname,
+                "RoomKey": BuildPairRoomKey(CurrentUser["Username"], PartnerUsername),
+            }
+            st.rerun()
 
-    st.markdown(
-        f"""
-        <div class="paesezap-contact-row">
-            <div class="paesezap-avatar" style="background-color: {AvatarColor};">
-                {InitialLetter}
-            </div>
-            <div class="paesezap-user-meta">
-                <span class="paesezap-nickname">{SafeNickname}</span>
-                <span class="paesezap-username">@{SafeUsername}</span>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    ButtonLabel = "Aberta" if IsActive else "Abrir"
-    ButtonType = "primary" if IsActive else "secondary"
-    if st.button(
-        ButtonLabel,
-        key=f"SelectChatBtn_{PartnerUsername}",
-        type=ButtonType,
-    ):
-        st.session_state["SelectedChatUser"] = PartnerUsername
-        st.rerun()
+if UserGroups:
+    st.subheader("Grupos")
+    for Group in UserGroups:
+        GroupId = Group["GroupId"]
+        GroupName = Group["Name"]
+        MemberCount = len(Group["Members"])
+        IsSelected = (
+            ActiveTarget["Type"] == "group" and ActiveTarget["Id"] == GroupId
+        )
+        if RenderCompactCard(
+            SeedKey=f"group:{GroupId}",
+            TitleText=GroupName,
+            SubtitleText=f"{MemberCount} membros",
+            ButtonKey=f"SelectGroupBtn_{GroupId}",
+            IsSelected=IsSelected,
+        ):
+            st.session_state["ActiveChatTarget"] = {
+                "Type": "group",
+                "Id": GroupId,
+                "Title": GroupName,
+                "RoomKey": Group["RoomKey"],
+            }
+            st.rerun()
 
 st.divider()
 
-TargetUser = UserLookup[st.session_state["SelectedChatUser"]]
-ActiveRoomKey = BuildPairRoomKey(CurrentUser["Username"], TargetUser["Username"])
-
-st.subheader(f"Conversando com {TargetUser['Nickname']}")
+ActiveTarget = st.session_state["ActiveChatTarget"]
+st.subheader(f"Conversando em {ActiveTarget['Title']}")
 
 
 @st.fragment(run_every="3s")
-def RenderPrivateFeed(RoomKey: str, PartnerName: str) -> None:
+def RenderPrivateFeed(RoomKey: str, TargetTitle: str) -> None:
     Messages = MessageDb.GetRecentMessages(RoomKey=RoomKey, Limit=100)
     if not Messages:
-        st.info(f"Nenhuma mensagem com {PartnerName} ainda. Envie a primeira.")
+        st.info(f"Nenhuma mensagem em {TargetTitle} ainda. Envie a primeira.")
         return
 
     for Msg in Messages:
@@ -162,12 +219,12 @@ def RenderPrivateFeed(RoomKey: str, PartnerName: str) -> None:
             st.write(Msg["Text"])
 
 
-RenderPrivateFeed(RoomKey=ActiveRoomKey, PartnerName=TargetUser["Nickname"])
+RenderPrivateFeed(RoomKey=ActiveTarget["RoomKey"], TargetTitle=ActiveTarget["Title"])
 
-NewMessage = st.chat_input(f"Mensagem para {TargetUser['Nickname']}...")
+NewMessage = st.chat_input(f"Mensagem para {ActiveTarget['Title']}...")
 if NewMessage and NewMessage.strip():
     MessageDb.AddMessage(
-        RoomKey=ActiveRoomKey,
+        RoomKey=ActiveTarget["RoomKey"],
         SenderName=CurrentUser["Nickname"],
         PlainText=NewMessage.strip(),
     )
