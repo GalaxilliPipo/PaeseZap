@@ -39,10 +39,10 @@ SelectedUsername = st.selectbox(
 TargetUser = UserLookup[SelectedUsername]
 ActiveRoomKey = BuildPairRoomKey(CurrentUser["Username"], TargetUser["Username"])
 
-st.caption(f"Conversa privada entre {CurrentUser['Nickname']} e {TargetUser['Nickname']}.")
+st.caption(f"Conversa entre {CurrentUser['Nickname']} e {TargetUser['Nickname']}.")
 
 
-@st.fragment(run_every="3s", scope="fragment")
+@st.fragment(run_every="3s")
 def RenderPrivateFeed(RoomKey: str, PartnerName: str) -> None:
     Messages = MessageDb.GetRecentMessages(RoomKey=RoomKey, Limit=100)
     if not Messages:
