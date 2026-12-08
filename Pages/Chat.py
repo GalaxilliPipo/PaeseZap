@@ -449,3 +449,7 @@ components.html(
     """,
     height=42,
 )
+
+st.subheader("Patrocinado pelo Trilingo")
+st.image(image="Assets/Trilingo.png", width=100)
+st.link_button("Trilingo", "https://https://trilingo.streamlit.app/")
