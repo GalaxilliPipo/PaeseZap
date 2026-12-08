@@ -74,7 +74,15 @@ with ListCol:
             with InfoCol:
                 st.markdown(
                     f"""
-                    <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="
+                        display:flex;
+                        align-items:center;
+                        justify-content:flex-start;
+                        gap:12px;
+                        margin:0;
+                        padding:0;
+                        min-height:46px;
+                    ">
                         <div style="
                             width:42px;
                             height:42px;
@@ -83,18 +91,40 @@ with ListCol:
                             color:#FFFFFF;
                             font-weight:700;
                             font-size:18px;
+                            line-height:1;
                             display:flex;
                             align-items:center;
                             justify-content:center;
                             flex-shrink:0;
+                            margin:0;
                         ">
                             {InitialLetter}
                         </div>
-                        <div style="overflow:hidden;">
-                            <div style="font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        <div style="
+                            display:flex;
+                            flex-direction:column;
+                            justify-content:center;
+                            gap:2px;
+                            overflow:hidden;
+                            margin:0;
+                        ">
+                            <div style="
+                                font-weight:600;
+                                font-size:15px;
+                                line-height:1.2;
+                                white-space:nowrap;
+                                overflow:hidden;
+                                text-overflow:ellipsis;
+                                margin:0;
+                            ">
                                 {SafeNickname}
                             </div>
-                            <div style="font-size:12px; opacity:0.7;">
+                            <div style="
+                                font-size:12px;
+                                line-height:1.2;
+                                opacity:0.7;
+                                margin:0;
+                            ">
                                 @{SafeUsername}
                             </div>
                         </div>
