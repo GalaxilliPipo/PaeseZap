@@ -10,8 +10,14 @@ st.markdown('''
     - Adicionar Grupo
     - Adicionar Usuário
     - Pedir Atualização
-    - E etc.
+    Qualquer outro pedido pode ser feito.
 ''')
+
+st.header("FAQ")
+
+CMADGR = st.expander("Como adicionar um grupo?")
+
+CMADGR.write("Você deve pedir para Benjamim o grupo, dizendo que membros terão, e o nome do grupo.")
 
 
 
