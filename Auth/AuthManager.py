@@ -29,6 +29,28 @@ class AuthManager:
             Data = json.load(FileHandle)
         return Data if isinstance(Data, dict) else {}
 
+    def GetAllUsers(self) -> list[dict]:
+        AccountsData = self.LoadAccounts()
+        UsersList = []
+        for KeyName, RecordValue in AccountsData.items():
+            if not isinstance(RecordValue, dict):
+                continue
+            StoredUser = str(RecordValue.get("Username", KeyName))
+            UsersList.append(
+                {
+                    "Username": StoredUser,
+                    "Nickname": str(RecordValue.get("Nickname", StoredUser)),
+                }
+            )
+        return UsersList
+
+    def GetOtherUsers(self, CurrentUsername: str) -> list[dict]:
+        return [
+            User
+            for User in self.GetAllUsers()
+            if User["Username"] != CurrentUsername
+        ]
+
     def _LoadSessions(self) -> dict:
         if not self.SessionsPath.exists():
             return {}
@@ -44,16 +66,9 @@ class AuthManager:
         os.replace(TempPath, self.SessionsPath)
 
     def GetUserByUsername(self, UserName: str) -> dict | None:
-        AccountsData = self.LoadAccounts()
-        for KeyName, RecordValue in AccountsData.items():
-            if not isinstance(RecordValue, dict):
-                continue
-            StoredUser = str(RecordValue.get("Username", KeyName))
-            if StoredUser == UserName:
-                return {
-                    "Username": StoredUser,
-                    "Nickname": str(RecordValue.get("Nickname", StoredUser)),
-                }
+        for User in self.GetAllUsers():
+            if User["Username"] == UserName:
+                return User
         return None
 
     def AuthenticateUser(self, UserName: str, PlainPassword: str) -> tuple[bool, dict | None]:
