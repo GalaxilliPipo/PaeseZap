@@ -50,8 +50,4 @@ else:
     ]
     CurrentPage = st.navigation(PagesList, position="top")
 
-st.subheader("Patrocinado pelo Trilingo")
-st.image(image="Assets/Trilingo.png", width=100)
-st.link_button("Trilingo", "https://https://trilingo.streamlit.app/")
-
 CurrentPage.run()   
