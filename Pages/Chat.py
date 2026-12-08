@@ -57,23 +57,47 @@ def GetAvatarColor(SeedText: str) -> str:
 st.markdown(
     """
     <style>
-        div[data-testid="stVerticalBlockBorderWrapper"] {
-            padding-top: 0.45rem !important;
-            padding-bottom: 0.45rem !important;
+        .paesezap-contact-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            border: 1px solid rgba(128, 128, 128, 0.25);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            vertical-align: middle;
         }
-        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stElementContainer"],
-        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stMarkdownContainer"],
-        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stMarkdownContainer"] p {
+        .paesezap-contact-row p {
             margin: 0 !important;
             padding: 0 !important;
         }
-        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stHorizontalBlock"] {
-            gap: 0.35rem !important;
-            align-items: center !important;
+        .paesezap-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            color: #FFFFFF;
+            font-weight: 700;
+            font-size: 16px;
+            line-height: 38px;
+            text-align: center;
+            flex-shrink: 0;
         }
-        div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] {
-            display: flex !important;
-            justify-content: flex-start !important;
+        .paesezap-user-meta {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 1px;
+            margin-right: 4px;
+        }
+        .paesezap-nickname {
+            font-weight: 600;
+            font-size: 15px;
+            line-height: 1.2;
+        }
+        .paesezap-username {
+            font-size: 12px;
+            line-height: 1.2;
+            opacity: 0.7;
         }
     </style>
     """,
@@ -82,91 +106,39 @@ st.markdown(
 
 st.subheader("Contatos")
 
-ListCol, SpacerCol = st.columns([0.85, 1.55])
+for Partner in OtherUsers:
+    PartnerUsername = Partner["Username"]
+    PartnerNickname = Partner["Nickname"]
+    InitialLetter = html.escape((PartnerNickname.strip()[:1] or "?").upper())
+    SafeNickname = html.escape(PartnerNickname)
+    SafeUsername = html.escape(PartnerUsername)
+    AvatarColor = GetAvatarColor(PartnerUsername)
+    IsActive = st.session_state["SelectedChatUser"] == PartnerUsername
 
-with ListCol:
-    for Partner in OtherUsers:
-        PartnerUsername = Partner["Username"]
-        PartnerNickname = Partner["Nickname"]
-        InitialLetter = html.escape((PartnerNickname.strip()[:1] or "?").upper())
-        SafeNickname = html.escape(PartnerNickname)
-        SafeUsername = html.escape(PartnerUsername)
-        AvatarColor = GetAvatarColor(PartnerUsername)
-        IsActive = st.session_state["SelectedChatUser"] == PartnerUsername
+    st.markdown(
+        f"""
+        <div class="paesezap-contact-row">
+            <div class="paesezap-avatar" style="background-color: {AvatarColor};">
+                {InitialLetter}
+            </div>
+            <div class="paesezap-user-meta">
+                <span class="paesezap-nickname">{SafeNickname}</span>
+                <span class="paesezap-username">@{SafeUsername}</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-        with st.container(border=True):
-            InfoCol, ActionCol = st.columns(
-                [2.2, 1],
-                gap="small",
-                vertical_alignment="center",
-            )
-
-            with InfoCol:
-                st.markdown(
-                    f"""
-                    <div style="
-                        display: flex;
-                        align-items: center;
-                        gap: 10px;
-                        transform: translateY(-4px);
-                    ">
-                        <div style="
-                            width: 38px;
-                            height: 38px;
-                            border-radius: 50%;
-                            background-color: {AvatarColor};
-                            color: #FFFFFF;
-                            font-weight: 700;
-                            font-size: 16px;
-                            line-height: 38px;
-                            text-align: center;
-                            flex-shrink: 0;
-                        ">
-                            {InitialLetter}
-                        </div>
-                        <div style="
-                            display: flex;
-                            flex-direction: column;
-                            justify-content: center;
-                            gap: 1px;
-                            min-width: 0;
-                        ">
-                            <span style="
-                                font-weight: 600;
-                                font-size: 15px;
-                                line-height: 1.15;
-                                white-space: nowrap;
-                                overflow: hidden;
-                                text-overflow: ellipsis;
-                            ">
-                                {SafeNickname}
-                            </span>
-                            <span style="
-                                font-size: 12px;
-                                line-height: 1.15;
-                                opacity: 0.7;
-                                white-space: nowrap;
-                                overflow: hidden;
-                                text-overflow: ellipsis;
-                            ">
-                                @{SafeUsername}
-                            </span>
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-
-            with ActionCol:
-                ButtonLabel = "Aberta" if IsActive else "Abrir"
-                ButtonType = "primary" if IsActive else "secondary"
-                if st.button(
-                    ButtonLabel,
-                    key=f"SelectChatBtn_{PartnerUsername}",
-                    type=ButtonType,
-                ):
-                    st.session_state["SelectedChatUser"] = PartnerUsername
-                    st.rerun()
+    ButtonLabel = "Aberta" if IsActive else "Abrir"
+    ButtonType = "primary" if IsActive else "secondary"
+    if st.button(
+        ButtonLabel,
+        key=f"SelectChatBtn_{PartnerUsername}",
+        type=ButtonType,
+    ):
+        st.session_state["SelectedChatUser"] = PartnerUsername
+        st.rerun()
 
 st.divider()
 
