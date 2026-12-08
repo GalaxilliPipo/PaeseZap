@@ -29,3 +29,7 @@ if CurrentUser["Username"] == "Benjamim":
             )
         st.session_state["MessageDb"].ClearMessages()
         st.success("Histórico do chat apagado.")
+
+st.subheader("Patrocinado pelo Trilingo")
+st.image(image="Assets/Trilingo.png", width=100)
+st.link_button("Trilingo", "https://https://trilingo.streamlit.app/")
