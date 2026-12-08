@@ -2,6 +2,7 @@ import hmac
 import json
 import os
 import secrets
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import streamlit as st
@@ -20,7 +21,7 @@ class AuthManager:
         if "Accounts" in st.secrets:
             AccountsFromSecrets = {}
             for KeyName, RecordValue in st.secrets["Accounts"].items():
-                if isinstance(RecordValue, dict):
+                if isinstance(RecordValue, Mapping):
                     AccountsFromSecrets[str(KeyName)] = dict(RecordValue)
             return AccountsFromSecrets
 
@@ -56,7 +57,7 @@ class AuthManager:
         if "Groups" in st.secrets:
             GroupsFromSecrets = {}
             for GroupId, RecordValue in st.secrets["Groups"].items():
-                if isinstance(RecordValue, dict):
+                if isinstance(RecordValue, Mapping):
                     GroupsFromSecrets[str(GroupId)] = dict(RecordValue)
             return GroupsFromSecrets
 
