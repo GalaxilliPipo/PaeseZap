@@ -1,0 +1,29 @@
+# Segredos e configuracoes locais
+.streamlit/secrets.toml
+.env
+.env.*
+
+# Dados privados do PaeseZap (contas, sessoes e mensagens)
+Auth/Accounts.json
+Auth/Sessions.json
+Storage/*.db
+Storage/*.db-wal
+Storage/*.db-shm
+*.db
+*.db-journal
+*.tmp
+
+# Python e ambientes virtuais
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Arquivos do sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
