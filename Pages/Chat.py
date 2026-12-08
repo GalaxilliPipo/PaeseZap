@@ -336,6 +336,26 @@ st.divider()
 ActiveTarget = st.session_state["ActiveChatTarget"]
 st.subheader(f"Conversando em {ActiveTarget['Title']}")
 
+def TriggerBrowserNotification(TitleText: str, BodyText: str, EventNonce: int) -> None:
+    SafeTitle = json.dumps(TitleText)
+    SafeBody = json.dumps(BodyText)
+    components.html(
+        f"""
+        <script>
+            (function() {{
+                if (!("Notification" in window)) return;
+                if (Notification.permission !== "granted") return;
+                if (document.hasFocus()) return;
+                new Notification({SafeTitle}, {{
+                    body: {SafeBody},
+                    tag: "paesezap-msg-{EventNonce}"
+                }});
+            }})();
+        </script>
+        """,
+        height=0,
+        width=0,
+    )
 
 @st.fragment(run_every="3s")
 def RenderPrivateFeed(RoomKey: str, TargetTitle: str) -> None:
@@ -343,6 +363,27 @@ def RenderPrivateFeed(RoomKey: str, TargetTitle: str) -> None:
     if not Messages:
         st.info(f"Nenhuma mensagem em {TargetTitle} ainda. Envie a primeira.")
         return
+
+    LastSeenMap = st.session_state.setdefault("LastSeenMessageId", {})
+    LatestMsg = Messages[-1]
+    LatestId = LatestMsg["Id"]
+    PreviousId = LastSeenMap.get(RoomKey)
+
+    if PreviousId is None:
+        LastSeenMap[RoomKey] = LatestId
+    elif LatestId > PreviousId:
+        LastSeenMap[RoomKey] = LatestId
+        if LatestMsg["SenderName"] != CurrentUser["Nickname"]:
+            PreviewText = (
+                "Enviou um GIF"
+                if LatestMsg["Text"].startswith("gif::")
+                else LatestMsg["Text"]
+            )
+            TriggerBrowserNotification(
+                TitleText=f"PaeseZap · {TargetTitle}",
+                BodyText=f"{LatestMsg['SenderName']}: {PreviewText}",
+                EventNonce=LatestId,
+            )
 
     for Msg in Messages:
         SenderLabel = Msg["SenderName"]
@@ -380,3 +421,31 @@ if NewMessage and NewMessage.strip():
         PlainText=PayloadText,
     )
     st.rerun()
+
+components.html(
+    """
+    <button id="EnableNotifyBtn" style="
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid rgba(128, 128, 128, 0.35);
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        font-size: 13px;
+    ">Ativar notificações do navegador</button>
+    <script>
+        const Btn = document.getElementById("EnableNotifyBtn");
+        Btn.addEventListener("click", async () => {
+            if (!("Notification" in window)) {
+                Btn.textContent = "Navegador sem suporte";
+                return;
+            }
+            const Permission = await Notification.requestPermission();
+            Btn.textContent = Permission === "granted"
+                ? "Notificações ativadas"
+                : "Permissão negada/pendente";
+        });
+    </script>
+    """,
+    height=42,
+)
