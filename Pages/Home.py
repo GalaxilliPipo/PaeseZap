@@ -1,11 +1,7 @@
 import streamlit as st
-import keyboard
+from streamlit_keypress import key_press_events
 
-PressionouN = False
-
-while True:
-    if keyboard.is_pressed('N') and not Pressionou:
-        Pressionou = True
+key = key_press_events()
 
 st.title("PaeseZap")
 
@@ -30,7 +26,7 @@ CMMDCPE = st.expander("Como mudar a cor do perfil?")
 
 CMMDCPE.write("Atualmente não tem como mudar a cor, a cor é selecionada pelo username, porém, se você quiser trocar a cor... VAI FICAR QUERENDO!")
 
-if PressionouN == True:
+if key == 'n':
     NVNVNV = st.expander("NEVE Neve NeVe!")
 
     if NVNVNV.button("NEVE"):
