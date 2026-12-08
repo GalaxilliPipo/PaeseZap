@@ -10,7 +10,7 @@ st.markdown('''
     - Adicionar Grupo
     - Adicionar Usuário
     - Pedir Atualização
-    E etc.
+    - E etc.
 ''')
 
 
