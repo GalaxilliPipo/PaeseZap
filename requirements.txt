@@ -1,4 +1,5 @@
 streamlit
-cryptography
 streamlit-cookies-controller
 streamlit-keypress
+cryptography
+pywebpush
