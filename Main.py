@@ -31,15 +31,18 @@ if PendingToken:
     st.session_state["AuthCheckDone"] = True
 
 if st.session_state.pop("PendingCookieRemove", False):
-    AllCookies = Cookies.getAll() or {}
-    OldToken = AllCookies.get("PaeseZapToken") or Cookies.get("PaeseZapToken")
+    RawCookies = Cookies.getAll()
+    OldToken = RawCookies.get("PaeseZapToken") if isinstance(RawCookies, dict) else None
     AuthService.RevokeSessionToken(OldToken)
-    Cookies.remove("PaeseZapToken")
+    try:
+        Cookies.remove("PaeseZapToken")
+    except TypeError:
+        pass
     st.session_state["AuthCheckDone"] = True
 
 if not st.session_state["LoggedUser"] and not st.session_state["AuthCheckDone"]:
     RawCookies = Cookies.getAll()
-    SavedToken = (RawCookies or {}).get("PaeseZapToken") if isinstance(RawCookies, dict) else None
+    SavedToken = RawCookies.get("PaeseZapToken") if isinstance(RawCookies, dict) else None
 
     if SavedToken:
         RestoredUser = AuthService.ValidateSessionToken(SavedToken)
