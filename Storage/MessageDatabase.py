@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 from datetime import datetime, timezone
@@ -49,6 +50,21 @@ class MessageDatabase:
             Conn.execute(
                 "CREATE INDEX IF NOT EXISTS IdxMessagesRoomKey ON Messages (RoomKey, Id);"
             )
+
+            Conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS PushSubscriptions (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Username TEXT NOT NULL,
+                    Endpoint TEXT NOT NULL UNIQUE,
+                    SubscriptionJson TEXT NOT NULL,
+                    UpdatedAt TEXT NOT NULL
+                )
+                """
+            )
+            Conn.execute(
+                "CREATE INDEX IF NOT EXISTS IdxPushUser ON PushSubscriptions (Username);"
+            )
             Conn.commit()
 
     def AddMessage(self, RoomKey: str, SenderName: str, PlainText: str) -> None:
@@ -90,6 +106,59 @@ class MessageDatabase:
                 }
             )
         return Messages
+
+    def SavePushSubscription(self, Username: str, SubscriptionDict: dict) -> None:
+        Endpoint = str(SubscriptionDict.get("endpoint", "")).strip()
+        if not Username.strip() or not Endpoint:
+            return
+        Serialized = json.dumps(SubscriptionDict, ensure_ascii=False)
+        NowIso = datetime.now(timezone.utc).isoformat()
+        with self._GetConnection() as Conn:
+            Conn.execute(
+                """
+                INSERT INTO PushSubscriptions (Username, Endpoint, SubscriptionJson, UpdatedAt)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(Endpoint) DO UPDATE SET
+                    Username = excluded.Username,
+                    SubscriptionJson = excluded.SubscriptionJson,
+                    UpdatedAt = excluded.UpdatedAt
+                """,
+                (Username.strip(), Endpoint, Serialized, NowIso),
+            )
+            Conn.commit()
+
+    def GetPushSubscriptionsForUsers(self, Usernames: list[str]) -> list[dict]:
+        CleanUsers = [U.strip() for U in Usernames if U and U.strip()]
+        if not CleanUsers:
+            return []
+        Placeholders = ",".join("?" for _ in CleanUsers)
+        with self._GetConnection() as Conn:
+            Rows = Conn.execute(
+                f"""
+                SELECT Endpoint, SubscriptionJson
+                FROM PushSubscriptions
+                WHERE Username IN ({Placeholders})
+                """,
+                CleanUsers,
+            ).fetchall()
+
+        Results = []
+        for Endpoint, RawJson in Rows:
+            try:
+                Results.append(
+                    {
+                        "Endpoint": Endpoint,
+                        "Subscription": json.loads(RawJson),
+                    }
+                )
+            except json.JSONDecodeError:
+                continue
+        return Results
+
+    def RemovePushSubscription(self, Endpoint: str) -> None:
+        with self._GetConnection() as Conn:
+            Conn.execute("DELETE FROM PushSubscriptions WHERE Endpoint = ?", (Endpoint,))
+            Conn.commit()
 
     def ClearRoomMessages(self, RoomKey: str) -> None:
         with self._GetConnection() as Conn:
