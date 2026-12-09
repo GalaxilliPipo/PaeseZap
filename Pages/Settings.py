@@ -15,6 +15,7 @@ st.write(f"**Usuário:** `{CurrentUser['Username']}`")
 if st.button("Sair da conta / Trocar usuário", type="primary"):
     st.session_state["PendingCookieRemove"] = True
     st.session_state["LoggedUser"] = None
+    st.session_state["AuthCheckDone"] = True
     st.rerun()
 
 if CurrentUser["Username"] == "Benjamim":
