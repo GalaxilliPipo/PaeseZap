@@ -1,7 +1,7 @@
+import base64
+import hashlib
 import hmac
 import json
-import os
-import secrets
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -16,6 +16,24 @@ class AuthManager:
     ):
         self.AccountsPath = Path(AccountsFile)
         self.SessionsPath = Path(SessionsFile)
+
+    def _GetSessionSigningKey(self) -> bytes:
+        Secret = (
+            st.secrets.get("SESSION_SECRET")
+            or st.secrets.get("PAESEZAP_KEY")
+            or ""
+        )
+        if not Secret:
+            raise ValueError(
+                "Chave de assinatura de sessão (SESSION_SECRET ou PAESEZAP_KEY) não configurada em st.secrets."
+            )
+        return str(Secret).encode("utf-8")
+
+    def _GetSessionVersion(self) -> int:
+        try:
+            return int(st.secrets.get("SESSION_VERSION", 1))
+        except (TypeError, ValueError):
+            return 1
 
     def LoadAccounts(self) -> dict:
         if "Accounts" in st.secrets:
@@ -35,7 +53,7 @@ class AuthManager:
         AccountsData = self.LoadAccounts()
         UsersList = []
         for KeyName, RecordValue in AccountsData.items():
-            if not isinstance(RecordValue, dict):
+            if not isinstance(RecordValue, Mapping):
                 continue
             StoredUser = str(RecordValue.get("Username", KeyName))
             UsersList.append(
@@ -72,7 +90,7 @@ class AuthManager:
         GroupsData = self.LoadGroups()
         UserGroups = []
         for GroupId, RecordValue in GroupsData.items():
-            if not isinstance(RecordValue, dict):
+            if not isinstance(RecordValue, Mapping):
                 continue
             RawMembers = RecordValue.get("Members", [])
             if not isinstance(RawMembers, (list, tuple, set)):
@@ -91,20 +109,6 @@ class AuthManager:
                 )
         return UserGroups
 
-    def _LoadSessions(self) -> dict:
-        if not self.SessionsPath.exists():
-            return {}
-        with self.SessionsPath.open("r", encoding="utf-8") as FileHandle:
-            Data = json.load(FileHandle)
-        return Data if isinstance(Data, dict) else {}
-
-    def _SaveSessions(self, SessionsData: dict) -> None:
-        self.SessionsPath.parent.mkdir(parents=True, exist_ok=True)
-        TempPath = self.SessionsPath.with_suffix(".tmp")
-        with TempPath.open("w", encoding="utf-8") as FileHandle:
-            json.dump(SessionsData, FileHandle, indent=2, ensure_ascii=False)
-        os.replace(TempPath, self.SessionsPath)
-
     def GetUserByUsername(self, UserName: str) -> dict | None:
         for User in self.GetAllUsers():
             if User["Username"] == UserName:
@@ -120,7 +124,7 @@ class AuthManager:
         UserRecord = None
 
         for KeyName, RecordValue in AccountsData.items():
-            if not isinstance(RecordValue, dict):
+            if not isinstance(RecordValue, Mapping):
                 continue
             StoredUser = str(RecordValue.get("Username", KeyName))
             if StoredUser == CleanUser:
@@ -140,36 +144,58 @@ class AuthManager:
         }
 
     def CreateSessionToken(self, UserName: str, DaysValid: int = 30) -> str:
-        Token = secrets.token_urlsafe(32)
         ExpiresAt = (datetime.now(timezone.utc) + timedelta(days=DaysValid)).isoformat()
-        SessionsData = self._LoadSessions()
-        SessionsData[Token] = {
-            "Username": UserName,
+        Payload = {
+            "Username": UserName.strip(),
             "ExpiresAt": ExpiresAt,
+            "Ver": self._GetSessionVersion(),
         }
-        self._SaveSessions(SessionsData)
-        return Token
+        RawJson = json.dumps(Payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        PayloadB64 = base64.urlsafe_b64encode(RawJson).decode("ascii").rstrip("=")
+        Signature = hmac.new(
+            self._GetSessionSigningKey(),
+            PayloadB64.encode("ascii"),
+            hashlib.sha256,
+        ).hexdigest()
+        return f"{PayloadB64}.{Signature}"
 
     def ValidateSessionToken(self, Token: str | None) -> dict | None:
-        if not Token:
+        if not Token or "." not in Token:
             return None
 
-        SessionsData = self._LoadSessions()
-        SessionInfo = SessionsData.get(Token)
-        if not SessionInfo:
+        PayloadB64, ProvidedSig = Token.rsplit(".", 1)
+        ExpectedSig = hmac.new(
+            self._GetSessionSigningKey(),
+            PayloadB64.encode("ascii"),
+            hashlib.sha256,
+        ).hexdigest()
+
+        if not hmac.compare_digest(ProvidedSig, ExpectedSig):
             return None
 
-        ExpiresAt = datetime.fromisoformat(SessionInfo["ExpiresAt"])
+        Padded = PayloadB64 + "=" * (-len(PayloadB64) % 4)
+        try:
+            Payload = json.loads(base64.urlsafe_b64decode(Padded.encode("ascii")).decode("utf-8"))
+        except Exception:
+            return None
+
+        if int(Payload.get("Ver", 1)) != self._GetSessionVersion():
+            return None
+
+        ExpiresRaw = Payload.get("ExpiresAt")
+        UserName = str(Payload.get("Username", "")).strip()
+        if not ExpiresRaw or not UserName:
+            return None
+
+        try:
+            ExpiresAt = datetime.fromisoformat(str(ExpiresRaw))
+        except ValueError:
+            return None
+
         if datetime.now(timezone.utc) > ExpiresAt:
-            self.RevokeSessionToken(Token)
             return None
 
-        return self.GetUserByUsername(SessionInfo["Username"])
+        return self.GetUserByUsername(UserName)
 
     def RevokeSessionToken(self, Token: str | None) -> None:
-        if not Token:
-            return
-        SessionsData = self._LoadSessions()
-        if Token in SessionsData:
-            del SessionsData[Token]
-            self._SaveSessions(SessionsData)
+        return None
