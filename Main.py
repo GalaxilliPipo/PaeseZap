@@ -58,7 +58,7 @@ if not st.session_state["LoggedUser"] and not st.session_state["AuthCheckDone"]:
             st.session_state["LoggedUser"] = RestoredUser
         st.session_state["AuthCheckDone"] = True
         st.rerun()
-    elif RawCookies is None and st.session_state["AuthCheckAttempts"] < 5:
+    elif (RawCookies is None or RawCookies == {}) and st.session_state["AuthCheckAttempts"] < 6:
         st.session_state["AuthCheckAttempts"] += 1
         st.markdown(
             """
