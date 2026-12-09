@@ -10,34 +10,32 @@ st.set_page_config(
 
 Cookies = CookieController(key="PaeseZapCookies")
 
-if "AuthService" not in st.session_state:
-    st.session_state["AuthService"] = AuthManager("Auth/Accounts.json", "Auth/Sessions.json")
+AuthService = st.session_state.get("AuthService")
+if not isinstance(AuthService, AuthManager) or not hasattr(AuthService, "GetUserGroups"):
+    AuthService = AuthManager("Auth/Accounts.json", "Auth/Sessions.json")
+    st.session_state["AuthService"] = AuthService
 
 if "LoggedUser" not in st.session_state:
     st.session_state["LoggedUser"] = None
 
-AuthService: AuthManager = st.session_state["AuthService"]
-
-# Se acabou de logar pedindo "Manter conectado", grava o cookie agora
 PendingToken = st.session_state.pop("PendingCookieToken", None)
 if PendingToken:
     Cookies.set("PaeseZapToken", PendingToken, max_age=30 * 24 * 60 * 60)
 
 if st.session_state.pop("PendingCookieRemove", False):
     AllCookies = Cookies.getAll() or {}
-    OldToken = AllCookies.get("PaeseZapToken")
-    if OldToken:
-        AuthService.RevokeSessionToken(OldToken)
+    OldToken = AllCookies.get("PaeseZapToken") or Cookies.get("PaeseZapToken")
+    AuthService.RevokeSessionToken(OldToken)
     Cookies.remove("PaeseZapToken")
 
-# Tenta restaurar sessao via cookie ao abrir o site
 if not st.session_state["LoggedUser"]:
     AllCookies = Cookies.getAll() or {}
-    SavedToken = AllCookies.get("PaeseZapToken")
+    SavedToken = AllCookies.get("PaeseZapToken") or Cookies.get("PaeseZapToken")
     if SavedToken:
         RestoredUser = AuthService.ValidateSessionToken(SavedToken)
         if RestoredUser:
             st.session_state["LoggedUser"] = RestoredUser
+            st.rerun()
 
 if not st.session_state["LoggedUser"]:
     LoginPage = st.Page("Pages/LogIn.py", title="Entrar", default=True)
@@ -50,4 +48,4 @@ else:
     ]
     CurrentPage = st.navigation(PagesList, position="top")
 
-CurrentPage.run()   
+CurrentPage.run()
