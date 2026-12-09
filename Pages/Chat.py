@@ -427,20 +427,33 @@ if NewMessage and NewMessage.strip():
     
 components.html(
         """
-        <button id="RegisterPushBtn" style="
-            padding: 6px 12px;
-            border-radius: 8px;
-            border: 1px solid rgba(128, 128, 128, 0.35);
-            background: transparent;
-            color: inherit;
-            cursor: pointer;
-            font-size: 13px;
-        ">Ativar push em segundo plano</button>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <button id="EnableNotifyBtn" style="
+                padding: 6px 12px;
+                border-radius: 8px;
+                border: 1px solid rgba(128, 128, 128, 0.35);
+                background: transparent;
+                color: inherit;
+                cursor: pointer;
+                font-size: 13px;
+            ">Ativar notificações do navegador</button>
+
+            <button id="RegisterPushBtn" style="
+                padding: 6px 12px;
+                border-radius: 8px;
+                border: 1px solid rgba(128, 128, 128, 0.35);
+                background: transparent;
+                color: inherit;
+                cursor: pointer;
+                font-size: 13px;
+            ">Ativar push em segundo plano</button>
+        </div>
 
         <script>
         (function() {
-            const VAPID_PUBLIC_KEY = "Spm9g-pT10Wa6Zj5S";
-            const Btn = document.getElementById("RegisterPushBtn");
+            const VAPID_PUBLIC_KEY = "COLE_AQUI_SUA_CHAVE_PUBLICA_VAPID";
+            const NotifyBtn = document.getElementById("EnableNotifyBtn");
+            const PushBtn = document.getElementById("RegisterPushBtn");
 
             function urlBase64ToUint8Array(base64String) {
                 const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -453,15 +466,30 @@ components.html(
                 return outputArray;
             }
 
-            Btn.addEventListener("click", async () => {
+            if ("Notification" in window && Notification.permission === "granted") {
+                NotifyBtn.textContent = "Notificações ativadas";
+            }
+
+            NotifyBtn.addEventListener("click", async () => {
+                if (!("Notification" in window)) {
+                    NotifyBtn.textContent = "Navegador sem suporte";
+                    return;
+                }
+                const permission = await Notification.requestPermission();
+                NotifyBtn.textContent = permission === "granted"
+                    ? "Notificações ativadas"
+                    : "Permissão negada/pendente";
+            });
+
+            PushBtn.addEventListener("click", async () => {
                 if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-                    Btn.textContent = "Push não suportado neste navegador";
+                    PushBtn.textContent = "Push não suportado neste navegador";
                     return;
                 }
 
                 const permission = await Notification.requestPermission();
                 if (permission !== "granted") {
-                    Btn.textContent = "Permissão negada/pendente";
+                    PushBtn.textContent = "Permissão negada/pendente";
                     return;
                 }
 
@@ -477,14 +505,14 @@ components.html(
                     });
 
                     console.log("PushSubscription:", JSON.stringify(subscription));
-                    Btn.textContent = "Push registrado no Brave";
+                    PushBtn.textContent = "Push registrado no Brave";
                 } catch (err) {
                     console.error("Erro ao registrar push:", err);
-                    Btn.textContent = "Falha ao registrar push";
+                    PushBtn.textContent = "Falha ao registrar push";
                 }
             });
         })();
         </script>
         """,
-        height=44,
+        height=54,
     )
