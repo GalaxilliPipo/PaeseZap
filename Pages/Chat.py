@@ -451,7 +451,6 @@ components.html(
 
         <script>
         (function() {
-            const VAPID_PUBLIC_KEY = "COLE_AQUI_SUA_CHAVE_PUBLICA_VAPID";
             const NotifyBtn = document.getElementById("EnableNotifyBtn");
             const PushBtn = document.getElementById("RegisterPushBtn");
 
