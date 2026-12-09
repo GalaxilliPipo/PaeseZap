@@ -1,7 +1,9 @@
+import json
 import time
 import streamlit as st
 from streamlit_cookies_controller import CookieController
 from Auth.AuthManager import AuthManager
+from Storage.MessageDatabase import MessageDatabase
 
 st.set_page_config(
     page_title="PaeseZap",
@@ -15,6 +17,13 @@ AuthService = st.session_state.get("AuthService")
 if not isinstance(AuthService, AuthManager) or not hasattr(AuthService, "GetUserGroups"):
     AuthService = AuthManager("Auth/Accounts.json", "Auth/Sessions.json")
     st.session_state["AuthService"] = AuthService
+
+if "MessageDb" not in st.session_state:
+    SecretKey = st.secrets.get("PAESEZAP_KEY")
+    st.session_state["MessageDb"] = MessageDatabase(
+        DbPath="Storage/PaeseZap.db",
+        SecretKey=SecretKey,
+    )
 
 if "LoggedUser" not in st.session_state:
     st.session_state["LoggedUser"] = None
@@ -84,6 +93,20 @@ if not st.session_state["LoggedUser"] and not st.session_state["AuthCheckDone"]:
         st.rerun()
     else:
         st.session_state["AuthCheckDone"] = True
+
+IncomingPushSub = st.query_params.get("push_sub")
+if IncomingPushSub and st.session_state["LoggedUser"]:
+    try:
+        ParsedSub = json.loads(IncomingPushSub)
+        st.session_state["MessageDb"].SavePushSubscription(
+            st.session_state["LoggedUser"]["Username"],
+            ParsedSub,
+        )
+        st.session_state["PushSubscribedOk"] = True
+    except Exception:
+        pass
+    del st.query_params["push_sub"]
+    st.rerun()
 
 if not st.session_state["LoggedUser"]:
     LoginPage = st.Page("Pages/LogIn.py", title="Entrar", default=True)
