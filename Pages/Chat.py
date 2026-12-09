@@ -30,9 +30,8 @@ MessageDb: MessageDatabase = st.session_state["MessageDb"]
 OtherUsers = AuthService.GetOtherUsers(CurrentUser["Username"])
 UserGroups = AuthService.GetUserGroups(CurrentUser["Username"])
 
-st.title("Chat")
-
 if not OtherUsers and not UserGroups:
+    st.title("Chat")
     st.warning("Não há contatos ou grupos disponíveis para este usuário.")
     st.stop()
 
@@ -121,50 +120,117 @@ def FetchGiphyGifs(QueryText: str, ApiKey: str, Limit: int = 8) -> list[dict]:
     return Results
 
 
-def RenderCompactCard(
-    SeedKey: str,
-    TitleText: str,
-    SubtitleText: str,
-    ButtonKey: str,
-    IsSelected: bool,
-) -> bool:
-    InitialLetter = html.escape((TitleText.strip()[:1] or "?").upper())
-    SafeTitle = html.escape(TitleText)
-    SafeSubtitle = html.escape(SubtitleText)
-    AvatarColor = GetAvatarColor(SeedKey)
-
-    ColCard, ColBtn = st.columns([4.2, 1.3], vertical_alignment="center")
-    with ColCard:
-        ActiveClass = " paesezap-contact-row--active" if IsSelected else ""
-        st.markdown(
-            f"""
-            <div class="paesezap-contact-row{ActiveClass}">
-                <div class="paesezap-avatar" style="background-color: {AvatarColor};">
-                    {InitialLetter}
-                </div>
-                <div class="paesezap-user-meta">
-                    <span class="paesezap-nickname">{SafeTitle}</span>
-                    <span class="paesezap-username">{SafeSubtitle}</span>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with ColBtn:
-        ButtonLabel = "Aberta" if IsSelected else "Abrir"
-        ButtonType = "primary" if IsSelected else "secondary"
-        return st.button(
-            ButtonLabel,
-            key=ButtonKey,
-            type=ButtonType,
-            use_container_width=True,
-        )
-
-
 def RenderGifSelector(RoomKey: str, SenderNickname: str) -> None:
-    with st.popover("GIFs"):
+    with st.popover("GIFs", use_container_width=True):
         GiphyApiKey = str(st.secrets.get("GIPHY_API_KEY", "")).strip()
 
         if GiphyApiKey and GiphyApiKey != "cole_sua_api_key_do_giphy_aqui":
             SearchQuery = st.text_input(
-                "Buscar GIF
+                "Buscar GIF no GIPHY",
+                placeholder="Ex: oi, risada, gg, gato...",
+                key=f"GiphySearchInput_{RoomKey}",
+            )
+            try:
+                GifItems = FetchGiphyGifs(SearchQuery, GiphyApiKey, Limit=8)
+            except Exception:
+                GifItems = []
+                st.warning("Erro ao consultar a API do GIPHY. Verifique sua chave.")
+
+            if GifItems:
+                Cols = st.columns(2)
+                for Idx, GifItem in enumerate(GifItems):
+                    with Cols[Idx % 2]:
+                        st.image(GifItem["PreviewUrl"], use_container_width=True)
+                        if st.button(
+                            "Enviar",
+                            key=f"SendGiphyBtn_{RoomKey}_{Idx}",
+                            use_container_width=True,
+                        ):
+                            MessageDb.AddMessage(
+                                RoomKey=RoomKey,
+                                SenderName=SenderNickname,
+                                PlainText=f"gif::{GifItem['SendUrl']}",
+                            )
+                            st.rerun()
+            else:
+                st.caption("Nenhum GIF encontrado para essa busca.")
+        else:
+            st.info(
+                "Adicione `GIPHY_API_KEY` nos Secrets para habilitar a busca automática no GIPHY."
+            )
+
+        st.divider()
+        ManualGifUrl = st.text_input(
+            "Ou cole um link direto de GIF (GIPHY, Tenor, .gif)",
+            placeholder="https://media.giphy.com/media/.../giphy.gif",
+            key=f"ManualGifUrlInput_{RoomKey}",
+        )
+        if st.button("Enviar link de GIF", key=f"SendManualGifBtn_{RoomKey}"):
+            if IsValidGifUrl(ManualGifUrl):
+                MessageDb.AddMessage(
+                    RoomKey=RoomKey,
+                    SenderName=SenderNickname,
+                    PlainText=f"gif::{ManualGifUrl.strip()}",
+                )
+                st.rerun()
+            else:
+                st.error("Cole uma URL HTTPS válida terminada em .gif/.webp ou de mídia GIPHY/Tenor.")
+
+
+def TriggerBrowserNotification(TitleText: str, BodyText: str, EventNonce: int) -> None:
+    SafeTitle = json.dumps(TitleText)
+    SafeBody = json.dumps(BodyText)
+    components.html(
+        f"""
+        <script>
+            (function() {{
+                if (!("Notification" in window)) return;
+                if (Notification.permission !== "granted") return;
+                try {{
+                    new Notification({SafeTitle}, {{
+                        body: {SafeBody},
+                        tag: "paesezap-msg-{EventNonce}"
+                    }});
+                }} catch (Err) {{
+                    console.error("Falha ao exibir notificação:", Err);
+                }}
+            }})();
+        </script>
+        """,
+        height=0,
+        width=0,
+    )
+
+
+if "ActiveChatTarget" not in st.session_state:
+    if OtherUsers:
+        FirstUser = OtherUsers[0]
+        st.session_state["ActiveChatTarget"] = {
+            "Type": "dm",
+            "Id": FirstUser["Username"],
+            "Title": FirstUser["Nickname"],
+            "Subtitle": f"@{FirstUser['Username']}",
+            "Seed": FirstUser["Username"],
+            "RoomKey": BuildPairRoomKey(CurrentUser["Username"], FirstUser["Username"]),
+        }
+    else:
+        FirstGroup = UserGroups[0]
+        st.session_state["ActiveChatTarget"] = {
+            "Type": "group",
+            "Id": FirstGroup["GroupId"],
+            "Title": FirstGroup["Name"],
+            "Subtitle": f"{len(FirstGroup['Members'])} membros",
+            "Seed": f"group:{FirstGroup['GroupId']}",
+            "RoomKey": FirstGroup["RoomKey"],
+        }
+
+st.markdown(
+    """
+    <style>
+        .pz-sidebar-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(128, 128, 128,
