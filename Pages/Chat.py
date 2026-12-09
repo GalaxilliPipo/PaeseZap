@@ -424,36 +424,8 @@ if NewMessage and NewMessage.strip():
         PlainText=PayloadText,
     )
     st.rerun()
-
+    
 components.html(
-        """
-        <button id="EnableNotifyBtn" style="
-            padding: 6px 12px;
-            border-radius: 8px;
-            border: 1px solid rgba(128, 128, 128, 0.35);
-            background: transparent;
-            color: inherit;
-            cursor: pointer;
-            font-size: 13px;
-        ">Ativar notificações do navegador</button>
-        <script>
-            const Btn = document.getElementById("EnableNotifyBtn");
-            Btn.addEventListener("click", async () => {
-                if (!("Notification" in window)) {
-                    Btn.textContent = "Navegador sem suporte";
-                    return;
-                }
-                const Permission = await Notification.requestPermission();
-                Btn.textContent = Permission === "granted"
-                    ? "Notificações ativadas"
-                    : "Permissão negada/pendente";
-            });
-        </script>
-        """,
-        height=42,
-    )
-
-    components.html(
         """
         <button id="RegisterPushBtn" style="
             padding: 6px 12px;
