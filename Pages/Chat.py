@@ -227,6 +227,12 @@ if "ActiveChatTarget" not in st.session_state:
 st.markdown(
     """
     <style>
+        [data-testid="stSidebar"] button,
+        .stButton button {
+            white-space: nowrap !important;
+            text-overflow: clip !important;
+            overflow: visible !important;
+        }
         .pz-sidebar-item {
             display: flex;
             align-items: center;
@@ -323,7 +329,7 @@ with LeftCol:
                 AvatarColor = GetAvatarColor(PartnerUsername)
                 ActiveClass = " active" if IsSelected else ""
 
-                RowLeft, RowBtn = st.columns([3.4, 1.1])
+                RowLeft, RowBtn = st.columns([2.6, 1.5], vertical_alignment="center")
                 with RowLeft:
                     st.markdown(
                         f"""
