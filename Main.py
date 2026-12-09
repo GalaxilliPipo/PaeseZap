@@ -31,7 +31,7 @@ if PendingToken:
         Cookies.set("PaeseZapToken", PendingToken, max_age=30 * 24 * 60 * 60)
         st.session_state.pop("PendingCookieToken", None)
         st.session_state["AuthCheckDone"] = True
-    except TypeError:
+    except (TypeError, AttributeError):
         st.markdown("Finalizando sessão...")
         time.sleep(0.25)
         st.rerun()
@@ -58,7 +58,7 @@ if not st.session_state["LoggedUser"] and not st.session_state["AuthCheckDone"]:
             st.session_state["LoggedUser"] = RestoredUser
         st.session_state["AuthCheckDone"] = True
         st.rerun()
-    elif RawCookies is None and st.session_state["AuthCheckAttempts"] < 3:
+    elif RawCookies is None and st.session_state["AuthCheckAttempts"] < 5:
         st.session_state["AuthCheckAttempts"] += 1
         st.markdown(
             """
