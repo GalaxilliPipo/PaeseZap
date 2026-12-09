@@ -536,7 +536,7 @@ with RightCol:
 
         <script>
         (function() {
-            const VAPID_PUBLIC_KEY = "Spm9g-pT10Wa6Zj5S";
+            const VAPID_PUBLIC_KEY = "BBE5Jr5zS4-4uPBxmphJfm_3mqkboyrgcSB4vP1kAqeVijXGnuWjtZ-I-_qx8F9O-69PuePmNQWCn_omJsLzXbA";
             const NotifyBtn = document.getElementById("EnableNotifyBtn");
             const PushBtn = document.getElementById("RegisterPushBtn");
 
