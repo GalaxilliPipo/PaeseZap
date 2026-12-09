@@ -25,10 +25,16 @@ if "AuthCheckDone" not in st.session_state:
 if "AuthCheckAttempts" not in st.session_state:
     st.session_state["AuthCheckAttempts"] = 0
 
-PendingToken = st.session_state.pop("PendingCookieToken", None)
+PendingToken = st.session_state.get("PendingCookieToken")
 if PendingToken:
-    Cookies.set("PaeseZapToken", PendingToken, max_age=30 * 24 * 60 * 60)
-    st.session_state["AuthCheckDone"] = True
+    try:
+        Cookies.set("PaeseZapToken", PendingToken, max_age=30 * 24 * 60 * 60)
+        st.session_state.pop("PendingCookieToken", None)
+        st.session_state["AuthCheckDone"] = True
+    except TypeError:
+        st.markdown("Finalizando sessão...")
+        time.sleep(0.25)
+        st.rerun()
 
 if st.session_state.pop("PendingCookieRemove", False):
     RawCookies = Cookies.getAll()
