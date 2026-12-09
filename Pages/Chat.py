@@ -7,6 +7,7 @@ import urllib.request
 import streamlit as st
 import streamlit.components.v1 as components
 from Auth.AuthManager import AuthManager
+from Notifications.PushManager import PushNotificationService
 from Storage.MessageDatabase import BuildPairRoomKey, MessageDatabase
 
 CurrentUser = st.session_state.get("LoggedUser")
@@ -26,13 +27,14 @@ if "MessageDb" not in st.session_state:
     )
 
 MessageDb: MessageDatabase = st.session_state["MessageDb"]
+PushService = PushNotificationService(MessageDb)
 
 OtherUsers = AuthService.GetOtherUsers(CurrentUser["Username"])
 UserGroups = AuthService.GetUserGroups(CurrentUser["Username"])
 
 if not OtherUsers and not UserGroups:
     st.title("Chat")
-    st.warning("Não há contactos ou grupos disponíveis para este utilizador.")
+    st.warning("Não há contatos ou grupos disponíveis para este usuário.")
     st.stop()
 
 
@@ -120,7 +122,27 @@ def FetchGiphyGifs(QueryText: str, ApiKey: str, Limit: int = 8) -> list[dict]:
     return Results
 
 
-def RenderGifSelector(RoomKey: str, SenderNickname: str) -> None:
+def SendWebPushForTarget(TargetInfo: dict, PreviewBody: str) -> None:
+    if TargetInfo["Type"] == "dm":
+        Recipients = [TargetInfo["Id"]]
+        NotifTitle = f"PaeseZap · {CurrentUser['Nickname']}"
+        NotifBody = PreviewBody
+    else:
+        Members = TargetInfo.get("Members", [])
+        Recipients = [M for M in Members if M != CurrentUser["Username"]]
+        NotifTitle = f"PaeseZap · {TargetInfo['Title']}"
+        NotifBody = f"{CurrentUser['Nickname']}: {PreviewBody}"
+
+    PushService.NotifyRecipients(
+        RecipientUsernames=Recipients,
+        TitleText=NotifTitle,
+        BodyText=NotifBody,
+        TagId=f"paesezap-{TargetInfo['RoomKey']}",
+    )
+
+
+def RenderGifSelector(TargetInfo: dict, SenderNickname: str) -> None:
+    RoomKey = TargetInfo["RoomKey"]
     with st.popover("GIFs", use_container_width=True):
         GiphyApiKey = str(st.secrets.get("GIPHY_API_KEY", "")).strip()
 
@@ -134,7 +156,7 @@ def RenderGifSelector(RoomKey: str, SenderNickname: str) -> None:
                 GifItems = FetchGiphyGifs(SearchQuery, GiphyApiKey, Limit=8)
             except Exception:
                 GifItems = []
-                st.warning("Erro ao consultar a API do GIPHY. Verifique a sua chave.")
+                st.warning("Erro ao consultar a API do GIPHY. Verifique sua chave.")
 
             if GifItems:
                 Cols = st.columns(2)
@@ -151,30 +173,32 @@ def RenderGifSelector(RoomKey: str, SenderNickname: str) -> None:
                                 SenderName=SenderNickname,
                                 PlainText=f"gif::{GifItem['SendUrl']}",
                             )
+                            SendWebPushForTarget(TargetInfo, "Enviou um GIF")
                             st.rerun()
             else:
-                st.caption("Nenhum GIF encontrado para essa pesquisa.")
+                st.caption("Nenhum GIF encontrado para essa busca.")
         else:
             st.info(
-                "Adicione `GIPHY_API_KEY` nos Secrets para ativar a pesquisa automática no GIPHY."
+                "Adicione `GIPHY_API_KEY` nos Secrets para habilitar a busca automática no GIPHY."
             )
 
         st.divider()
         ManualGifUrl = st.text_input(
-            "Ou cole uma ligação direta de GIF (GIPHY, Tenor, .gif)",
+            "Ou cole um link direto de GIF (GIPHY, Tenor, .gif)",
             placeholder="https://media.giphy.com/media/.../giphy.gif",
             key=f"ManualGifUrlInput_{RoomKey}",
         )
-        if st.button("Enviar ligação de GIF", key=f"SendManualGifBtn_{RoomKey}"):
+        if st.button("Enviar link de GIF", key=f"SendManualGifBtn_{RoomKey}"):
             if IsValidGifUrl(ManualGifUrl):
                 MessageDb.AddMessage(
                     RoomKey=RoomKey,
                     SenderName=SenderNickname,
                     PlainText=f"gif::{ManualGifUrl.strip()}",
                 )
+                SendWebPushForTarget(TargetInfo, "Enviou um GIF")
                 st.rerun()
             else:
-                st.error("Cole um URL HTTPS válido terminado em .gif/.webp ou de média GIPHY/Tenor.")
+                st.error("Cole uma URL HTTPS válida terminada em .gif/.webp ou de mídia GIPHY/Tenor.")
 
 
 def TriggerBrowserNotification(TitleText: str, BodyText: str, EventNonce: int) -> None:
@@ -221,17 +245,19 @@ if "ActiveChatTarget" not in st.session_state:
             "Title": FirstGroup["Name"],
             "Subtitle": f"{len(FirstGroup['Members'])} membros",
             "Seed": f"group:{FirstGroup['GroupId']}",
+            "Members": FirstGroup["Members"],
             "RoomKey": FirstGroup["RoomKey"],
         }
 
 st.markdown(
     """
     <style>
-        [data-testid="stSidebar"] button,
         .stButton button {
             white-space: nowrap !important;
             text-overflow: clip !important;
             overflow: visible !important;
+            padding-left: 10px !important;
+            padding-right: 10px !important;
         }
         .pz-sidebar-item {
             display: flex;
@@ -303,12 +329,12 @@ st.markdown(
 
 ActiveTarget = st.session_state["ActiveChatTarget"]
 
-LeftCol, RightCol = st.columns([1.15, 2.75], gap="large")
+LeftCol, RightCol = st.columns([1.15, 2.65], gap="large")
 
 with LeftCol:
     st.subheader("Conversas")
     SearchFilter = st.text_input(
-        "Pesquisar contacto ou grupo",
+        "Buscar contato ou grupo",
         placeholder="Pesquisar...",
         label_visibility="collapsed",
         key="ChatSidebarSearch",
@@ -316,7 +342,7 @@ with LeftCol:
 
     with st.container(height=540):
         if OtherUsers:
-            st.caption("CONTACTOS")
+            st.caption("CONTATOS")
             for Partner in OtherUsers:
                 PartnerUsername = Partner["Username"]
                 PartnerNickname = Partner["Nickname"]
@@ -328,12 +354,14 @@ with LeftCol:
                 ):
                     continue
 
-                IsSelected = ActiveTarget["Type"] == "dm" and ActiveTarget["Id"] == PartnerUsername
+                IsSelected = (
+                    ActiveTarget["Type"] == "dm" and ActiveTarget["Id"] == PartnerUsername
+                )
                 InitialLetter = html.escape((PartnerNickname.strip()[:1] or "?").upper())
                 AvatarColor = GetAvatarColor(PartnerUsername)
                 ActiveClass = " active" if IsSelected else ""
 
-                RowLeft, RowBtn = st.columns([2.5, 1.6], vertical_alignment="center")
+                RowLeft, RowBtn = st.columns([2.5, 1.5], vertical_alignment="center")
                 with RowLeft:
                     st.markdown(
                         f"""
@@ -360,7 +388,9 @@ with LeftCol:
                             "Title": PartnerNickname,
                             "Subtitle": Subtitle,
                             "Seed": PartnerUsername,
-                            "RoomKey": BuildPairRoomKey(CurrentUser["Username"], PartnerUsername),
+                            "RoomKey": BuildPairRoomKey(
+                                CurrentUser["Username"], PartnerUsername
+                            ),
                         }
                         st.rerun()
 
@@ -374,12 +404,14 @@ with LeftCol:
                 if SearchFilter and SearchFilter not in GroupName.lower():
                     continue
 
-                IsSelected = ActiveTarget["Type"] == "group" and ActiveTarget["Id"] == GroupId
+                IsSelected = (
+                    ActiveTarget["Type"] == "group" and ActiveTarget["Id"] == GroupId
+                )
                 InitialLetter = html.escape((GroupName.strip()[:1] or "?").upper())
                 AvatarColor = GetAvatarColor(f"group:{GroupId}")
                 ActiveClass = " active" if IsSelected else ""
 
-                RowLeft, RowBtn = st.columns([2.5, 1.6], vertical_alignment="center")
+                RowLeft, RowBtn = st.columns([2.5, 1.5], vertical_alignment="center")
                 with RowLeft:
                     st.markdown(
                         f"""
@@ -406,6 +438,7 @@ with LeftCol:
                             "Title": GroupName,
                             "Subtitle": Subtitle,
                             "Seed": f"group:{GroupId}",
+                            "Members": Group["Members"],
                             "RoomKey": Group["RoomKey"],
                         }
                         st.rerun()
@@ -434,7 +467,7 @@ with RightCol:
         with st.container(height=430):
             Messages = MessageDb.GetRecentMessages(RoomKey=RoomKey, Limit=100)
             if not Messages:
-                st.info(f"Ainda não há mensagens em {TargetTitle}. Envie a primeira.")
+                st.info(f"Nenhuma mensagem em {TargetTitle} ainda. Envie a primeira.")
                 return
 
             LastSeenMap = st.session_state.setdefault("LastSeenMessageId", {})
@@ -475,11 +508,11 @@ with RightCol:
     RenderPrivateFeed(RoomKey=ActiveTarget["RoomKey"], TargetTitle=ActiveTarget["Title"])
 
     RoomKey = ActiveTarget["RoomKey"]
-    InputCol, GifCol, SendCol = st.columns([6.8, 1.1, 1.1], vertical_alignment="center")
+    InputCol, GifCol, SendCol = st.columns([6.6, 1.2, 1.2], vertical_alignment="center")
 
     with InputCol:
         TypedText = st.text_input(
-            "Escreva uma mensagem",
+            "Digite uma mensagem",
             placeholder=f"Mensagem para {ActiveTarget['Title']}...",
             label_visibility="collapsed",
             key=f"ChatMessageInput_{RoomKey}",
@@ -487,7 +520,7 @@ with RightCol:
 
     with GifCol:
         RenderGifSelector(
-            RoomKey=RoomKey,
+            TargetInfo=ActiveTarget,
             SenderNickname=CurrentUser["Nickname"],
         )
 
@@ -501,103 +534,93 @@ with RightCol:
 
     if SendClicked and TypedText and TypedText.strip():
         CleanInput = TypedText.strip()
-        PayloadText = f"gif::{CleanInput}" if IsValidGifUrl(CleanInput) else CleanInput
+        IsGif = IsValidGifUrl(CleanInput)
+        PayloadText = f"gif::{CleanInput}" if IsGif else CleanInput
         MessageDb.AddMessage(
             RoomKey=RoomKey,
             SenderName=CurrentUser["Nickname"],
             PlainText=PayloadText,
         )
+        SendWebPushForTarget(
+            ActiveTarget,
+            "Enviou um GIF" if IsGif else CleanInput,
+        )
         st.session_state[f"ChatMessageInput_{RoomKey}"] = ""
         st.rerun()
 
+    VapidPublicKey = str(st.secrets.get("VAPID_PUBLIC_KEY", "")).strip()
+    SafeVapidPublic = json.dumps(VapidPublicKey)
+    StatusLabel = (
+        "Notificações Push ativas neste dispositivo"
+        if st.session_state.get("PushSubscribedOk")
+        else "Ativar notificações em segundo plano (Web Push)"
+    )
+
     components.html(
-        """
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-            <button id="EnableNotifyBtn" style="
-                padding: 6px 12px;
-                border-radius: 8px;
-                border: 1px solid rgba(128, 128, 128, 0.35);
-                background: transparent;
-                color: inherit;
-                cursor: pointer;
-                font-size: 13px;
-            ">Ativar notificações do navegador</button>
-
-            <button id="RegisterPushBtn" style="
-                padding: 6px 12px;
-                border-radius: 8px;
-                border: 1px solid rgba(128, 128, 128, 0.35);
-                background: transparent;
-                color: inherit;
-                cursor: pointer;
-                font-size: 13px;
-            ">Ativar push em segundo plano</button>
-        </div>
-
+        f"""
+        <button id="EnablePushBtn" style="
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+            font-size: 13px;
+        ">{html.escape(StatusLabel)}</button>
         <script>
-        (function() {
-            const VAPID_PUBLIC_KEY = "BBE5Jr5zS4-4uPBxmphJfm_3mqkboyrgcSB4vP1kAqeVijXGnuWjtZ-I-_qx8F9O-69PuePmNQWCn_omJsLzXbA";
-            const NotifyBtn = document.getElementById("EnableNotifyBtn");
-            const PushBtn = document.getElementById("RegisterPushBtn");
+            const PublicKey = {SafeVapidPublic};
+            const Btn = document.getElementById("EnablePushBtn");
 
-            function urlBase64ToUint8Array(base64String) {
-                const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-                const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-                const rawData = window.atob(base64);
-                const outputArray = new Uint8Array(rawData.length);
-                for (let i = 0; i < rawData.length; ++i) {
-                    outputArray[i] = rawData.charCodeAt(i);
-                }
-                return outputArray;
-            }
+            function UrlBase64ToUint8Array(Base64String) {{
+                const Padding = "=".repeat((4 - (Base64String.length % 4)) % 4);
+                const Base64 = (Base64String + Padding).replace(/-/g, "+").replace(/_/g, "/");
+                const RawData = window.atob(Base64);
+                const OutputArray = new Uint8Array(RawData.length);
+                for (let i = 0; i < RawData.length; ++i) {{
+                    OutputArray[i] = RawData.charCodeAt(i);
+                }}
+                return OutputArray;
+            }}
 
-            if ("Notification" in window && Notification.permission === "granted") {
-                NotifyBtn.textContent = "Notificações ativadas";
-            }
+            Btn.addEventListener("click", async () => {{
+                try {{
+                    if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {{
+                        Btn.textContent = "Navegador sem suporte a Web Push";
+                        return;
+                    }}
+                    if (!PublicKey) {{
+                        Btn.textContent = "VAPID_PUBLIC_KEY não configurada";
+                        return;
+                    }}
 
-            NotifyBtn.addEventListener("click", async () => {
-                if (!("Notification" in window)) {
-                    NotifyBtn.textContent = "Navegador sem suporte";
-                    return;
-                }
-                const permission = await Notification.requestPermission();
-                NotifyBtn.textContent = permission === "granted"
-                    ? "Notificações ativadas"
-                    : "Permissão negada/pendente";
-            });
+                    const Permission = await Notification.requestPermission();
+                    if (Permission !== "granted") {{
+                        Btn.textContent = "Permissão negada pelo navegador";
+                        return;
+                    }}
 
-            PushBtn.addEventListener("click", async () => {
-                if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-                    PushBtn.textContent = "Push não suportado neste navegador";
-                    return;
-                }
+                    const Registration = await navigator.serviceWorker.register("/app/static/sw.js", {{
+                        scope: "/app/static/"
+                    }});
+                    await navigator.serviceWorker.ready;
 
-                const permission = await Notification.requestPermission();
-                if (permission !== "granted") {
-                    PushBtn.textContent = "Permissão negada/pendente";
-                    return;
-                }
+                    let Subscription = await Registration.pushManager.getSubscription();
+                    if (!Subscription) {{
+                        Subscription = await Registration.pushManager.subscribe({{
+                            userVisibleOnly: true,
+                            applicationServerKey: UrlBase64ToUint8Array(PublicKey)
+                        }});
+                    }}
 
-                try {
-                    const registration = await navigator.serviceWorker.register("./app/static/sw.js", {
-                        scope: "./app/static/"
-                    });
-
-                    const existingSub = await registration.pushManager.getSubscription();
-                    const subscription = existingSub || await registration.pushManager.subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-                    });
-
-                    console.log("PushSubscription:", JSON.stringify(subscription));
-                    PushBtn.textContent = "Push registado no Brave";
-                } catch (err) {
-                    console.error("Erro ao registar push:", err);
-                    PushBtn.textContent = "Falha ao registar push";
-                }
-            });
-        })();
+                    const TopUrl = new URL(window.parent.location.href);
+                    TopUrl.searchParams.set("push_sub", JSON.stringify(Subscription.toJSON()));
+                    window.parent.location.href = TopUrl.toString();
+                }} catch (Err) {{
+                    console.error("Erro Web Push:", Err);
+                    Btn.textContent = "Erro ao ativar: " + (Err.message || Err);
+                }}
+            }});
         </script>
         """,
-        height=54,
+        height=44,
     )
