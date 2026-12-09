@@ -1,3 +1,4 @@
+import time
 import streamlit as st
 from streamlit_cookies_controller import CookieController
 from Auth.AuthManager import AuthManager
@@ -18,24 +19,60 @@ if not isinstance(AuthService, AuthManager) or not hasattr(AuthService, "GetUser
 if "LoggedUser" not in st.session_state:
     st.session_state["LoggedUser"] = None
 
+if "AuthCheckDone" not in st.session_state:
+    st.session_state["AuthCheckDone"] = False
+
+if "AuthCheckAttempts" not in st.session_state:
+    st.session_state["AuthCheckAttempts"] = 0
+
 PendingToken = st.session_state.pop("PendingCookieToken", None)
 if PendingToken:
     Cookies.set("PaeseZapToken", PendingToken, max_age=30 * 24 * 60 * 60)
+    st.session_state["AuthCheckDone"] = True
 
 if st.session_state.pop("PendingCookieRemove", False):
     AllCookies = Cookies.getAll() or {}
     OldToken = AllCookies.get("PaeseZapToken") or Cookies.get("PaeseZapToken")
     AuthService.RevokeSessionToken(OldToken)
     Cookies.remove("PaeseZapToken")
+    st.session_state["AuthCheckDone"] = True
 
-if not st.session_state["LoggedUser"]:
-    AllCookies = Cookies.getAll() or {}
-    SavedToken = AllCookies.get("PaeseZapToken") or Cookies.get("PaeseZapToken")
+if not st.session_state["LoggedUser"] and not st.session_state["AuthCheckDone"]:
+    RawCookies = Cookies.getAll()
+    SavedToken = (RawCookies or {}).get("PaeseZapToken") if isinstance(RawCookies, dict) else None
+
     if SavedToken:
         RestoredUser = AuthService.ValidateSessionToken(SavedToken)
         if RestoredUser:
             st.session_state["LoggedUser"] = RestoredUser
-            st.rerun()
+        st.session_state["AuthCheckDone"] = True
+        st.rerun()
+    elif RawCookies is None and st.session_state["AuthCheckAttempts"] < 3:
+        st.session_state["AuthCheckAttempts"] += 1
+        st.markdown(
+            """
+            <div style="
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                min-height: 65vh;
+                text-align: center;
+                gap: 12px;
+            ">
+                <h1 style="margin: 0;">PaeseZap</h1>
+                <p style="opacity: 0.75; font-size: 16px; margin: 0;">
+                    Verificando sua sessão, aguarde um instante...
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        with st.spinner("Conectando..."):
+            time.sleep(0.35)
+        st.rerun()
+    else:
+        st.session_state["AuthCheckDone"] = True
 
 if not st.session_state["LoggedUser"]:
     LoginPage = st.Page("Pages/LogIn.py", title="Entrar", default=True)
