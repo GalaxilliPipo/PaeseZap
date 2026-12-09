@@ -42,9 +42,11 @@ if st.session_state.pop("PendingCookieRemove", False):
     AuthService.RevokeSessionToken(OldToken)
     try:
         Cookies.remove("PaeseZapToken")
-    except TypeError:
-        pass
-    st.session_state["AuthCheckDone"] = True
+        st.session_state["AuthCheckDone"] = True
+    except (TypeError, AttributeError):
+        st.session_state["PendingCookieRemove"] = True
+        time.sleep(0.25)
+        st.rerun()
 
 if not st.session_state["LoggedUser"] and not st.session_state["AuthCheckDone"]:
     RawCookies = Cookies.getAll()
