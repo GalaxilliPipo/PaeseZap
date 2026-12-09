@@ -32,7 +32,7 @@ UserGroups = AuthService.GetUserGroups(CurrentUser["Username"])
 
 if not OtherUsers and not UserGroups:
     st.title("Chat")
-    st.warning("Não há contatos ou grupos disponíveis para este usuário.")
+    st.warning("Não há contactos ou grupos disponíveis para este utilizador.")
     st.stop()
 
 
@@ -134,7 +134,7 @@ def RenderGifSelector(RoomKey: str, SenderNickname: str) -> None:
                 GifItems = FetchGiphyGifs(SearchQuery, GiphyApiKey, Limit=8)
             except Exception:
                 GifItems = []
-                st.warning("Erro ao consultar a API do GIPHY. Verifique sua chave.")
+                st.warning("Erro ao consultar a API do GIPHY. Verifique a sua chave.")
 
             if GifItems:
                 Cols = st.columns(2)
@@ -153,19 +153,19 @@ def RenderGifSelector(RoomKey: str, SenderNickname: str) -> None:
                             )
                             st.rerun()
             else:
-                st.caption("Nenhum GIF encontrado para essa busca.")
+                st.caption("Nenhum GIF encontrado para essa pesquisa.")
         else:
             st.info(
-                "Adicione `GIPHY_API_KEY` nos Secrets para habilitar a busca automática no GIPHY."
+                "Adicione `GIPHY_API_KEY` nos Secrets para ativar a pesquisa automática no GIPHY."
             )
 
         st.divider()
         ManualGifUrl = st.text_input(
-            "Ou cole um link direto de GIF (GIPHY, Tenor, .gif)",
+            "Ou cole uma ligação direta de GIF (GIPHY, Tenor, .gif)",
             placeholder="https://media.giphy.com/media/.../giphy.gif",
             key=f"ManualGifUrlInput_{RoomKey}",
         )
-        if st.button("Enviar link de GIF", key=f"SendManualGifBtn_{RoomKey}"):
+        if st.button("Enviar ligação de GIF", key=f"SendManualGifBtn_{RoomKey}"):
             if IsValidGifUrl(ManualGifUrl):
                 MessageDb.AddMessage(
                     RoomKey=RoomKey,
@@ -174,7 +174,7 @@ def RenderGifSelector(RoomKey: str, SenderNickname: str) -> None:
                 )
                 st.rerun()
             else:
-                st.error("Cole uma URL HTTPS válida terminada em .gif/.webp ou de mídia GIPHY/Tenor.")
+                st.error("Cole um URL HTTPS válido terminado em .gif/.webp ou de média GIPHY/Tenor.")
 
 
 def TriggerBrowserNotification(TitleText: str, BodyText: str, EventNonce: int) -> None:
@@ -303,12 +303,12 @@ st.markdown(
 
 ActiveTarget = st.session_state["ActiveChatTarget"]
 
-LeftCol, RightCol = st.columns([1.05, 2.75], gap="large")
+LeftCol, RightCol = st.columns([1.15, 2.75], gap="large")
 
 with LeftCol:
     st.subheader("Conversas")
     SearchFilter = st.text_input(
-        "Buscar contato ou grupo",
+        "Pesquisar contacto ou grupo",
         placeholder="Pesquisar...",
         label_visibility="collapsed",
         key="ChatSidebarSearch",
@@ -316,12 +316,16 @@ with LeftCol:
 
     with st.container(height=540):
         if OtherUsers:
-            st.caption("CONTATOS")
+            st.caption("CONTACTOS")
             for Partner in OtherUsers:
                 PartnerUsername = Partner["Username"]
                 PartnerNickname = Partner["Nickname"]
                 Subtitle = f"@{PartnerUsername}"
-                if SearchFilter and SearchFilter not in PartnerNickname.lower() and SearchFilter not in PartnerUsername.lower():
+                if (
+                    SearchFilter
+                    and SearchFilter not in PartnerNickname.lower()
+                    and SearchFilter not in PartnerUsername.lower()
+                ):
                     continue
 
                 IsSelected = ActiveTarget["Type"] == "dm" and ActiveTarget["Id"] == PartnerUsername
@@ -329,7 +333,7 @@ with LeftCol:
                 AvatarColor = GetAvatarColor(PartnerUsername)
                 ActiveClass = " active" if IsSelected else ""
 
-                RowLeft, RowBtn = st.columns([2.6, 1.5], vertical_alignment="center")
+                RowLeft, RowBtn = st.columns([2.5, 1.6], vertical_alignment="center")
                 with RowLeft:
                     st.markdown(
                         f"""
@@ -375,7 +379,7 @@ with LeftCol:
                 AvatarColor = GetAvatarColor(f"group:{GroupId}")
                 ActiveClass = " active" if IsSelected else ""
 
-                RowLeft, RowBtn = st.columns([3.4, 1.1])
+                RowLeft, RowBtn = st.columns([2.5, 1.6], vertical_alignment="center")
                 with RowLeft:
                     st.markdown(
                         f"""
@@ -430,7 +434,7 @@ with RightCol:
         with st.container(height=430):
             Messages = MessageDb.GetRecentMessages(RoomKey=RoomKey, Limit=100)
             if not Messages:
-                st.info(f"Nenhuma mensagem em {TargetTitle} ainda. Envie a primeira.")
+                st.info(f"Ainda não há mensagens em {TargetTitle}. Envie a primeira.")
                 return
 
             LastSeenMap = st.session_state.setdefault("LastSeenMessageId", {})
@@ -475,7 +479,7 @@ with RightCol:
 
     with InputCol:
         TypedText = st.text_input(
-            "Digite uma mensagem",
+            "Escreva uma mensagem",
             placeholder=f"Mensagem para {ActiveTarget['Title']}...",
             label_visibility="collapsed",
             key=f"ChatMessageInput_{RoomKey}",
@@ -488,7 +492,12 @@ with RightCol:
         )
 
     with SendCol:
-        SendClicked = st.button("Enviar", type="primary", use_container_width=True, key=f"SendMsgBtn_{RoomKey}")
+        SendClicked = st.button(
+            "Enviar",
+            type="primary",
+            use_container_width=True,
+            key=f"SendMsgBtn_{RoomKey}",
+        )
 
     if SendClicked and TypedText and TypedText.strip():
         CleanInput = TypedText.strip()
@@ -503,28 +512,92 @@ with RightCol:
 
     components.html(
         """
-        <button id="EnableNotifyBtn" style="
-            padding: 6px 12px;
-            border-radius: 8px;
-            border: 1px solid rgba(128, 128, 128, 0.35);
-            background: transparent;
-            color: inherit;
-            cursor: pointer;
-            font-size: 13px;
-        ">Ativar notificações do navegador</button>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <button id="EnableNotifyBtn" style="
+                padding: 6px 12px;
+                border-radius: 8px;
+                border: 1px solid rgba(128, 128, 128, 0.35);
+                background: transparent;
+                color: inherit;
+                cursor: pointer;
+                font-size: 13px;
+            ">Ativar notificações do navegador</button>
+
+            <button id="RegisterPushBtn" style="
+                padding: 6px 12px;
+                border-radius: 8px;
+                border: 1px solid rgba(128, 128, 128, 0.35);
+                background: transparent;
+                color: inherit;
+                cursor: pointer;
+                font-size: 13px;
+            ">Ativar push em segundo plano</button>
+        </div>
+
         <script>
-            const Btn = document.getElementById("EnableNotifyBtn");
-            Btn.addEventListener("click", async () => {
+        (function() {
+            const VAPID_PUBLIC_KEY = "Spm9g-pT10Wa6Zj5S";
+            const NotifyBtn = document.getElementById("EnableNotifyBtn");
+            const PushBtn = document.getElementById("RegisterPushBtn");
+
+            function urlBase64ToUint8Array(base64String) {
+                const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+                const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+                const rawData = window.atob(base64);
+                const outputArray = new Uint8Array(rawData.length);
+                for (let i = 0; i < rawData.length; ++i) {
+                    outputArray[i] = rawData.charCodeAt(i);
+                }
+                return outputArray;
+            }
+
+            if ("Notification" in window && Notification.permission === "granted") {
+                NotifyBtn.textContent = "Notificações ativadas";
+            }
+
+            NotifyBtn.addEventListener("click", async () => {
                 if (!("Notification" in window)) {
-                    Btn.textContent = "Navegador sem suporte";
+                    NotifyBtn.textContent = "Navegador sem suporte";
                     return;
                 }
-                const Permission = await Notification.requestPermission();
-                Btn.textContent = Permission === "granted"
+                const permission = await Notification.requestPermission();
+                NotifyBtn.textContent = permission === "granted"
                     ? "Notificações ativadas"
                     : "Permissão negada/pendente";
             });
+
+            PushBtn.addEventListener("click", async () => {
+                if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+                    PushBtn.textContent = "Push não suportado neste navegador";
+                    return;
+                }
+
+                const permission = await Notification.requestPermission();
+                if (permission !== "granted") {
+                    PushBtn.textContent = "Permissão negada/pendente";
+                    return;
+                }
+
+                try {
+                    const registration = await navigator.serviceWorker.register("./app/static/sw.js", {
+                        scope: "./app/static/"
+                    });
+
+                    const existingSub = await registration.pushManager.getSubscription();
+                    const subscription = existingSub || await registration.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+                    });
+
+                    console.log("PushSubscription:", JSON.stringify(subscription));
+                    PushBtn.textContent = "Push registado no Brave";
+                } catch (err) {
+                    console.error("Erro ao registar push:", err);
+                    PushBtn.textContent = "Falha ao registar push";
+                }
+            });
+        })();
         </script>
         """,
-        height=42,
+        height=54,
     )
