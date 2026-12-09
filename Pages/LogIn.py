@@ -13,7 +13,7 @@ with st.form("LoginForm"):
     InputUser = st.text_input("Usuário")
     InputPassword = st.text_input("Senha", type="password")
     KeepLogged = st.checkbox("Manter conectado", value=True)
-    Submitted = st.form_submit_button("Entrar")
+    Submitted = st.form_submit_button("Entrar", type="primary", use_container_width="true")
 
 if Submitted:
     if InputPassword and not InputPassword.isascii():
